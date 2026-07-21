@@ -14,7 +14,7 @@ authors = [
 maintainers = [
   {name = "Masaki Murooka", email = "m-murooka@aist.go.jp"},
 ]
-requires-python = ">= 3.8"
+requires-python = ">= 3.10"
 dependencies = [
   "ipdb",
   "ipython",
@@ -26,17 +26,17 @@ dependencies = [
   "h5py",
   "scipy>=1.7.0",
   "matplotlib>=3.3.4",
-  "opencv-contrib-python==4.12.0.88",
+  "opencv-python",
   "ffmpeg-python",
   "imageio>=2.14.1",
   "videoio==0.3.0",
   "gymnasium==1.0.0",
   "mujoco==3.1.6",
   "pin",
-  "pyspacemouse",
-  "torch",
-  "torchvision",
-  "torchcodec",
+  "pyspacemouse==1.1.4",
+  "torch==2.10.0",
+  "torchvision==0.25.0",
+  "torchcodec==0.10.0",
   "tensorboard",
   "pynput>=1.8.1",
 ]
