@@ -37,7 +37,7 @@ def adjust_transform(T):
     R_camera_base = T_camera_base[:3, :3]
     t_camera_base = T_camera_base[:3, 3].copy()
 
-    rot_local = (R.from_euler("x", -0.90, degrees=True)).as_matrix()
+    rot_local = (R.from_euler("x", -0.0, degrees=True)).as_matrix()
 
     # base center frame のローカルx軸まわりに回す。
     R_camera_base_new = R_camera_base @ rot_local

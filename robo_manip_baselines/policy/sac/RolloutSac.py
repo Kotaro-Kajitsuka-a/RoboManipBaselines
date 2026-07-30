@@ -20,7 +20,7 @@ from .gripper_utils import (
 
 _NORMALIZED_ACTION_LOW = torch.tensor(-1.0, dtype=torch.float32)
 _NORMALIZED_ACTION_HIGH = torch.tensor(1.0, dtype=torch.float32)
-_DEFAULT_ARM_JOINT_DELTA_LIMIT = 0.045
+_DEFAULT_ARM_JOINT_DELTA_LIMIT = 0.065
 _DEFAULT_GRIPPER_JOINT_DELTA_LIMIT = 0.1
 _FIXED_GRIPPER_COMMAND = 119.0
 _DETERMINISTIC = True
