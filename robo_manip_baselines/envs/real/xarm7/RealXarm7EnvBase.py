@@ -121,7 +121,7 @@ class RealXarm7EnvBase(RealEnvBase):
         self._check_xarm_code(
             "set_ft_collision_threshold",
             self.xarm_api.set_ft_collision_threshold(
-                [15.1, 15.1, 20.1, 3.11, 3.11, 1.51]
+                [15.1, 15.1, 25.1, 3.11, 3.11, 1.51]
             ),
         )
         self._check_xarm_code(
@@ -132,7 +132,7 @@ class RealXarm7EnvBase(RealEnvBase):
         )
         time.sleep(0.5)
         self._check_xarm_code(
-            "set_collision_sensitivity", self.xarm_api.set_collision_sensitivity(4)
+            "set_collision_sensitivity", self.xarm_api.set_collision_sensitivity(3)
         )
         time.sleep(0.2)
         xarm_code, joint_states = self.xarm_api.get_joint_states(is_radian=True)

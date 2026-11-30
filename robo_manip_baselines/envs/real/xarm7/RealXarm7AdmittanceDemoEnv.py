@@ -49,8 +49,8 @@ class RealXarm7AdmittanceDemoEnv(RealXarm7SafeDemoEnv):
             M * 0.01
         )  #  Rx/Ry/Rz equivalent moment of inertia, range: 1e-4 ~ 0.01 (Kg*m^2)
 
-        c_axis = [1, 1, 1, 0, 0, 0]  # set z axis as compliant axis
-        ref_frame = 0  # 0 : base , 1 : tool
+        c_axis = [1, 1, 1, 1, 1, 1]  # set z axis as compliant axis
+        ref_frame = 1  # 0 : base , 1 : tool # I set it as tool(EEF coodinate). This is just about frame. not compliance origin point.
 
         self._check_xarm_code(
             "set_ft_sensor_admittance_parameters",
