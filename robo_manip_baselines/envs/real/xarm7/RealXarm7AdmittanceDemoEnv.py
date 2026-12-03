@@ -29,19 +29,27 @@ class RealXarm7AdmittanceDemoEnv(RealXarm7SafeDemoEnv):
 
     # override
     def get_input_device_kwargs(self, input_device_name):
-        if input_device_name in ("spacemouse_vel", "spacemouse_vel_all"):
-            return super().get_input_device_kwargs(input_device_name)
-        else:
+        if input_device_name not in (
+            "spacemouse",
+            "spacemouse_vel",
+            "spacemouse_vel_all",
+        ):
             raise ValueError(
-                f"For admittance control, only 'spacemouse_vel' and 'spacemouse_vel_all' are supported. Requested config: {input_device_name}"
+                f"For admittance control, only 'spacemouse', 'spacemouse_vel' and 'spacemouse_vel_all' are supported. Requested config: {input_device_name}"
             )
+        if input_device_name == "spacemouse":
+            return {"pos_scale": 8e-3, "rpy_scale": 1e-2, "gripper_scale": 20.0}
+        elif input_device_name in ("spacemouse_vel", "spacemouse_vel_all"):
+            return {"pos_scale": 4e-2, "rpy_scale": 1e-1, "gripper_scale": 20.0}
+        else:
+            return super().get_input_device_kwargs(input_device_name)
 
     def setup_admittance_control(self):
         # Disable admittance while configuring its parameters.
         self._check_xarm_code("set_ft_sensor_mode", self.xarm_api.set_ft_sensor_mode(0))
         # set tool admittance parameters:
-        K_pos = 300  #  x/y/z linear stiffness coefficient, range: 0 ~ 2000 (N/m)
-        K_ori = 4  #  Rx/Ry/Rz rotational stiffness coefficient, range: 0 ~ 20 (Nm/rad)
+        K_pos = 400  #  x/y/z linear stiffness coefficient, range: 0 ~ 2000 (N/m)
+        K_ori = 5  #  Rx/Ry/Rz rotational stiffness coefficient, range: 0 ~ 20 (Nm/rad)
 
         # Attention: for M and J, smaller value means less effort to drive the arm, but may also be less stable, please be careful.
         M = float(0.045)  #  x/y/z equivalent mass; range: 0.02 ~ 1 kg
