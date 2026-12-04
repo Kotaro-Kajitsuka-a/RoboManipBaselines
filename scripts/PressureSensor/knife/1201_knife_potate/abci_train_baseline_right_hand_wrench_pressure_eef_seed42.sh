@@ -20,6 +20,6 @@ python robo_manip_baselines/bin/Train.py DiffusionPolicy \
   --checkpoint_dir "$checkpoint_dir" \
   --camera_names right hand \
   --state_keys measured_eef_pose measured_joint_pos measured_eef_wrench main_pressure_sensor \
-  --action_keys command_eef_pose \
+  --action_keys command_eef_pose command_gripper_joint_pos \
   --train_ratio 1.0 \
   --val_ratio 0.01
