@@ -48,4 +48,4 @@
 	ignore = untracked
 [submodule "third_party/FlexiblePressureSensorSample"]
 	path = third_party/FlexiblePressureSensorSample
-	url = https://github.com/isri-aist/FlexiblePressureSensorSample.git
+	url = https://github.com/Kotaro-Kajitsuka-a/FlexiblePressureSensorSample.git
