@@ -49,3 +49,4 @@
 [submodule "third_party/FlexiblePressureSensorSample"]
 	path = third_party/FlexiblePressureSensorSample
 	url = https://github.com/Kotaro-Kajitsuka-a/FlexiblePressureSensorSample.git
+	branch = add_server
