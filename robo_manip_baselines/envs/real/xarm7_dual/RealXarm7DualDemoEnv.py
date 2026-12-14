@@ -4,6 +4,8 @@ from .RealXarm7DualEnvBase import RealXarm7DualEnvBase
 
 
 class RealXarm7DualDemoEnv(RealXarm7DualEnvBase):
+    initial_gripper_position = 800.0
+
     def __init__(
         self,
         **kwargs,
@@ -14,9 +16,9 @@ class RealXarm7DualDemoEnv(RealXarm7DualEnvBase):
             init_qpos=np.concatenate(
                 [
                     np.deg2rad([0.0, -30.0, 0.0, 45.0, 0.0, 75.0, 0.0]),
-                    np.array([800.0]),
+                    np.array([self.initial_gripper_position]),
                     np.deg2rad([0.0, -30.0, 0.0, 45.0, 0.0, 75.0, 0.0]),
-                    np.array([800.0]),
+                    np.array([self.initial_gripper_position]),
                 ]
             ),
             **kwargs,

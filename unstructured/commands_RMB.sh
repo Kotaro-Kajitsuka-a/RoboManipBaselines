@@ -153,7 +153,7 @@ python ./robo_manip_baselines/bin/CreatePpoCusMetaInfo.py \
   --output ./robo_manip_baselines/checkpoint/Sac/DualBoxRotation/model_meta_info.pkl \
   --force
 
-python ./robo_manip_baselines/bin/Rollout.py Sac RealXarm7DualDemo \
+python ./robo_manip_baselines/bin/Rollout.py Sac RealXarm7DualFixedGripperDemo \
   --wait_before_start \
   --skip_draw 50000 \
   --save_rollout \

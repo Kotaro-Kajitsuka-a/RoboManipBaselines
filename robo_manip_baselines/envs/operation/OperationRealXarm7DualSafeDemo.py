@@ -10,7 +10,10 @@ class GraspPhase(GraspPhaseBase):
         self.duration = 0.5
 
 
-class OperationRealXarm7DualDemo:
+class OperationRealXarm7DualSafeDemo:
+    env_id = "robo_manip_baselines/RealXarm7DualSafeDemoEnv-v0"
+    grasp_phase_class = GraspPhase
+
     def __init__(self, robot_ip_left, robot_ip_right, camera_ids, gelsight_ids=None):
         self.robot_ip_left = robot_ip_left
         self.robot_ip_right = robot_ip_right
@@ -20,7 +23,7 @@ class OperationRealXarm7DualDemo:
 
     def setup_env(self, render_mode="human"):
         self.env = gym.make(
-            "robo_manip_baselines/RealXarm7DualDemoEnv-v0",
+            self.env_id,
             robot_ip_left=self.robot_ip_left,
             robot_ip_right=self.robot_ip_right,
             camera_ids=self.camera_ids,
@@ -28,4 +31,4 @@ class OperationRealXarm7DualDemo:
         )
 
     def get_pre_motion_phases(self):
-        return [GraspPhase(self)]
+        return [self.grasp_phase_class(self)]
