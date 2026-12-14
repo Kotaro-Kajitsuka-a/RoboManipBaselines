@@ -292,6 +292,9 @@
         "dim": 6
       }
     ],
-    "params": {}
+    "params": {
+      "serial": "332522070075",
+      "calib_path": "robo_manip_baselines/calib/base_center_T_oblique_1213.calib"
+    }
   }
 }
