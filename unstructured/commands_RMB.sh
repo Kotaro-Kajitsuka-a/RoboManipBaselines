@@ -153,13 +153,13 @@ python ./robo_manip_baselines/bin/CreatePpoCusMetaInfo.py \
   --output ./robo_manip_baselines/checkpoint/Sac/DualBoxRotation/model_meta_info.pkl \
   --force
 
-python ./robo_manip_baselines/bin/Rollout.py Sac RealXarm7DualDemo \
-  --wait_before_start \
-  --skip_draw 50000 \
-  --save_rollout \
+python ./robo_manip_baselines/bin/Rollout.py Sac \
+  RealXarm7DualFixedGripperDemo   --wait_before_start   \
+  --skip_draw 50000   --save_rollout   \
   --config ./robo_manip_baselines/envs/configs/RealXarm7DualDemoEnv.yaml \
-  --checkpoint robo_manip_baselines/checkpoint/Sac/DualBoxRotation/ckpt_18900032.pt \
+  --checkpoint robo_manip_baselines/checkpoint/Sac/DualBoxRotation/ckpt_4000000.pt \
   --world_idx_repeat_count 45
+
 
 python ./robo_manip_baselines/bin/Train.py Act \
   --dataset_dir robo_manip_baselines/dataset/54epi_solid_datasets \
