@@ -26,10 +26,10 @@ BOX_DEPTH_M = 0.1140
 GRIDBOARD_W_M = MARKERS_X * MARKER_LENGTH_M + (MARKERS_X - 1) * MARKER_SEPARATION_M
 GRIDBOARD_H_M = MARKERS_Y * MARKER_LENGTH_M + (MARKERS_Y - 1) * MARKER_SEPARATION_M
 BOX_HALF_SIZE = np.array([0.2170 * 0.5, 0.2845 * 0.5, 0.1140 * 0.5], dtype=np.float32)
-BASE_CENTER_T_PATH = Path("robo_manip_baselines/calib/base_center_T.calib")
+BASE_CENTER_T_PATH = Path("robo_manip_baselines/calib/base_center_T_oblique_1213.calib")
 # Use 1280x720 (16:9) for detection stability while keeping dataset recording at 640x480.
 RES_W, RES_H, FPS = 1280, 720, 30
-USE_SERIAL = "314422070401"
+USE_SERIAL = "332522070075"
 
 
 def _rotmat_to_rpy_deg(R: np.ndarray) -> np.ndarray:

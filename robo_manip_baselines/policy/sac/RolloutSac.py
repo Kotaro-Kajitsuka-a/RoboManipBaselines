@@ -16,12 +16,12 @@ from robo_manip_baselines.common import (
     denormalize_data,
 )
 
-from .SacPolicy import Actor
 from .gripper_utils import (
     convert_gripper_positions_to_maniskill,
     convert_gripper_tensor_to_robomanip,
     convert_gripper_velocities_to_maniskill,
 )
+from .SacPolicy import Actor
 from .state_utils import get_adjusted_measured_eef_pose
 
 _NORMALIZED_ACTION_LOW = torch.tensor(-1.0, dtype=torch.float32)
@@ -30,6 +30,7 @@ _DEFAULT_ARM_JOINT_DELTA_LIMIT = 0.045
 _DEFAULT_GRIPPER_JOINT_DELTA_LIMIT = 0.1
 _SAC_DETERMINISTIC = True
 _SAC_USE_CUDA = torch.cuda.is_available()
+
 
 class RolloutSac(RolloutBase):
     def set_additional_args(self, parser):
@@ -106,7 +107,28 @@ class RolloutSac(RolloutBase):
         assert isinstance(params, dict)
         self.ppo_task_params = dict(params)
 
-        module_path = ppo_task_cfg["module"]
+        module_path = ppo_task_cfg.get("module")
+        if not module_path:
+            # Older DualBoxRotation checkpoints stored the task name and extra
+            # keys but omitted the module path from model_meta_info.pkl.
+            task_name = str(ppo_task_cfg.get("name", ""))
+            extra_key_names = set(extra_state_keys)
+            if task_name == "DualBoxRotation" or {
+                "box_pose",
+                "box_pushpoint",
+            }.issubset(extra_key_names):
+                module_path = (
+                    "robo_manip_baselines.policy.sac.sac_tasks.dual_box_rotation"
+                )
+                print(
+                    f"[{self.__class__.__name__}] Missing ppo_task.module; "
+                    f"using compatibility default '{module_path}'."
+                )
+            else:
+                raise ValueError(
+                    "ppo_task.module is missing and the task cannot be inferred "
+                    "from the checkpoint metadata."
+                )
         assert isinstance(module_path, str) and module_path
 
         if getattr(self.args, "yolo_pt", None):
@@ -137,8 +159,10 @@ class RolloutSac(RolloutBase):
     def _init_action_scaling_tensors(self) -> None:
         """Initialize tensors describing per-joint min/max and delta limits."""
         action_space = getattr(self.env, "action_space", None)
-        if action_space is None or not hasattr(action_space, "low") or not hasattr(
-            action_space, "high"
+        if (
+            action_space is None
+            or not hasattr(action_space, "low")
+            or not hasattr(action_space, "high")
         ):
             raise RuntimeError(
                 f"[{self.__class__.__name__}] Environment does not expose a continuous action space."
@@ -159,9 +183,15 @@ class RolloutSac(RolloutBase):
         self._joint_position_high = env_high
 
         delta_limit = torch.full(
-            (self.action_dim,), _DEFAULT_ARM_JOINT_DELTA_LIMIT, dtype=torch.float32, device=self.device
+            (self.action_dim,),
+            _DEFAULT_ARM_JOINT_DELTA_LIMIT,
+            dtype=torch.float32,
+            device=self.device,
         )
-        if getattr(self, "_gripper_joint_indices", None) is not None and self._gripper_joint_indices.size > 0:
+        if (
+            getattr(self, "_gripper_joint_indices", None) is not None
+            and self._gripper_joint_indices.size > 0
+        ):
             gripper_idx_tensor = torch.as_tensor(
                 self._gripper_joint_indices, dtype=torch.long, device=self.device
             )
@@ -176,7 +206,11 @@ class RolloutSac(RolloutBase):
         )
 
         raw_ckpt = torch.load(self.args.checkpoint, map_location="cpu")
-        state_dict = raw_ckpt["actor"] if isinstance(raw_ckpt, dict) and "actor" in raw_ckpt else raw_ckpt
+        state_dict = (
+            raw_ckpt["actor"]
+            if isinstance(raw_ckpt, dict) and "actor" in raw_ckpt
+            else raw_ckpt
+        )
 
         policy_env = self._build_policy_env_from_meta_info()
         self.policy = Actor(policy_env)
@@ -191,7 +225,9 @@ class RolloutSac(RolloutBase):
             (self.action_dim,), float(_NORMALIZED_ACTION_LOW.item()), device=self.device
         )
         self._normalized_action_high = torch.full(
-            (self.action_dim,), float(_NORMALIZED_ACTION_HIGH.item()), device=self.device
+            (self.action_dim,),
+            float(_NORMALIZED_ACTION_HIGH.item()),
+            device=self.device,
         )
         self._init_action_scaling_tensors()
 
@@ -261,9 +297,7 @@ class RolloutSac(RolloutBase):
             single_observation_space=Box(
                 low=-np.inf, high=np.inf, shape=(obs_dim,), dtype=np.float32
             ),
-            single_action_space=Box(
-                low=action_low, high=action_high, dtype=np.float32
-            ),
+            single_action_space=Box(low=action_low, high=action_high, dtype=np.float32),
         )
 
     def setup_variables(self):
@@ -470,7 +504,7 @@ class RolloutSac(RolloutBase):
         left_tcp_pose_6d, right_tcp_pose_6d = get_adjusted_measured_eef_pose(
             measured_eef_pose
         )
-        
+
         parts = [
             qpos_ms[left_idx],
             qvel_ms[left_idx],
@@ -492,7 +526,9 @@ class RolloutSac(RolloutBase):
                 f"but model_meta_info expects {expected_state_dim}."
             )
 
-        return torch.tensor(state_vector, dtype=torch.float32, device=self.device).unsqueeze(0)
+        return torch.tensor(
+            state_vector, dtype=torch.float32, device=self.device
+        ).unsqueeze(0)
 
     def infer_policy(self):
         # Infer
@@ -518,7 +554,9 @@ class RolloutSac(RolloutBase):
                 )
 
             normalized_span = self._normalized_action_high - self._normalized_action_low
-            delta_scale = (clipped_action - self._normalized_action_low) / normalized_span
+            delta_scale = (
+                clipped_action - self._normalized_action_low
+            ) / normalized_span
             denormalized_delta = self._action_delta_low + delta_scale * (
                 self._action_delta_high - self._action_delta_low
             )
@@ -540,7 +578,10 @@ class RolloutSac(RolloutBase):
                 )
 
             physical_np = direct_joint_command.detach().cpu().numpy().astype(np.float64)
-            if getattr(self, "_gripper_joint_indices", None) is not None and self._gripper_joint_indices.size > 0:
+            if (
+                getattr(self, "_gripper_joint_indices", None) is not None
+                and self._gripper_joint_indices.size > 0
+            ):
                 physical_np[self._gripper_joint_indices] = 119.0
 
             self.policy_action_buf = [physical_np]

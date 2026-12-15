@@ -1,2 +1,3 @@
 from .RealXarm7DualDemoEnv import RealXarm7DualDemoEnv
+from .RealXarm7DualFixedGripperDemoEnv import RealXarm7DualFixedGripperDemoEnv
 from .RealXarm7DualSafeDemoEnv import RealXarm7DualSafeDemoEnv
