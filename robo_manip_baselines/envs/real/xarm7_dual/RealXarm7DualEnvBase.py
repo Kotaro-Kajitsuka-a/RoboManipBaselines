@@ -118,7 +118,7 @@ class RealXarm7DualEnvBase(RealEnvBase):
         self.xarm_api_left.clean_error()
         self.xarm_api_left.set_mode(6)
         self.xarm_api_left.set_state(0)
-        self.xarm_api_left.set_collision_sensitivity(2)
+        self._setup_collision_detection(self.xarm_api_left, "left")
         # self.xarm_api_left.clean_gripper_error()
         # self.xarm_api_left.set_gripper_mode(0)
         # self.xarm_api_left.set_gripper_enable(True)
@@ -143,7 +143,7 @@ class RealXarm7DualEnvBase(RealEnvBase):
         self.xarm_api_right.clean_error()
         self.xarm_api_right.set_mode(6)
         self.xarm_api_right.set_state(0)
-        self.xarm_api_right.set_collision_sensitivity(2)
+        self._setup_collision_detection(self.xarm_api_right, "right")
         # self.xarm_api_right.clean_gripper_error()
         # self.xarm_api_right.set_gripper_mode(0)
         # self.xarm_api_right.set_gripper_enable(True)
@@ -170,6 +170,37 @@ class RealXarm7DualEnvBase(RealEnvBase):
         # Connect to RealSense
         self.setup_realsense(camera_ids)
         self.setup_gelsight(gelsight_ids)
+
+    def _check_xarm_code(self, arm_name, operation, code):
+        if code != 0:
+            raise RuntimeError(
+                f"[{self.__class__.__name__}] {arm_name} arm {operation} failed: code={code}"
+            )
+
+    def _setup_collision_detection(self, arm, arm_name):
+        """Enable controller-side FT collision detection for one arm."""
+        self._check_xarm_code(
+            arm_name, "set_ft_collision_detection", arm.set_ft_collision_detection(True)
+        )
+        self._check_xarm_code(
+            arm_name, "set_ft_collision_rebound", arm.set_ft_collision_rebound(True)
+        )
+        self._check_xarm_code(
+            arm_name,
+            "set_ft_collision_threshold",
+            arm.set_ft_collision_threshold([15.1, 15.1, 20.1, 3.11, 3.11, 2.51]),
+        )
+        self._check_xarm_code(
+            arm_name,
+            "set_ft_collision_reb_distance",
+            arm.set_ft_collision_reb_distance(
+                [10.0, 10.0, 20.0, 3.0, 3.0, 3.0], is_radian=False
+            ),
+        )
+        time.sleep(0.5)
+        self._check_xarm_code(
+            arm_name, "set_collision_sensitivity", arm.set_collision_sensitivity(4)
+        )
 
     def close(self):
         self.xarm_api_left.disconnect()
