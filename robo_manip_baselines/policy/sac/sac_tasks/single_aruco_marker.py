@@ -20,9 +20,7 @@ from .single_aruco_marker_policy_state import (
 )
 
 USE_SERIAL = "332522070075"  # neo_front
-BASE_CENTER_T_PATH = Path(
-    "robo_manip_baselines/calib/base_center_T_neo_front_adjusted.calib"
-)
+BASE_CENTER_T_PATH = Path("robo_manip_baselines/calib/base_center_T_oblique_1213.calib")
 MARKER_ID = 0
 MARKER_SIZE_M = 0.0510
 MARKER_LOCAL_Z_OFFSET_M = 0.0035
@@ -242,8 +240,12 @@ class SingleArucoMarkerTask:
     rollout: object
     params: Mapping[str, object] = field(default_factory=dict)
     _provider: ArucoMarkerPoseProvider = field(init=False, repr=False)
-    _prev_marker_position: Optional[np.ndarray] = field(default=None, init=False, repr=False)
-    _prev_marker_rotation_6d: Optional[np.ndarray] = field(default=None, init=False, repr=False)
+    _prev_marker_position: Optional[np.ndarray] = field(
+        default=None, init=False, repr=False
+    )
+    _prev_marker_rotation_6d: Optional[np.ndarray] = field(
+        default=None, init=False, repr=False
+    )
 
     def __post_init__(self) -> None:
         params = dict(self.params) if isinstance(self.params, Mapping) else {}
