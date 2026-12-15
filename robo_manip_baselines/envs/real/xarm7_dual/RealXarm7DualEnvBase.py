@@ -69,6 +69,8 @@ class RealXarm7DualEnvBase(RealEnvBase):
         # Setup robot
         self.init_qpos = init_qpos
         self.joint_vel_limit = np.deg2rad(180)  # [rad/s]
+        self._joint_command_warning_count = 0
+        self._joint_command_overwrite_sum = 0.0
 
         self.body_config_list = [
             ArmConfig(
@@ -226,7 +228,17 @@ class RealXarm7DualEnvBase(RealEnvBase):
     def get_input_device_kwargs(self, input_device_name):
         return {}
 
+    def _report_joint_command_overwrites(self):
+        print(
+            f"[{self.__class__.__name__}] Joint command overwrite since last reset: "
+            f"warnings={self._joint_command_warning_count}, "
+            f"total_abs_correction={self._joint_command_overwrite_sum:.6f} rad"
+        )
+        self._joint_command_warning_count = 0
+        self._joint_command_overwrite_sum = 0.0
+
     def _reset_robot(self):
+        self._report_joint_command_overwrites()
         print(
             f"[{self.__class__.__name__}] Start moving the robot to the reset position."
         )
@@ -237,6 +249,20 @@ class RealXarm7DualEnvBase(RealEnvBase):
         print(
             f"[{self.__class__.__name__}] Finish moving the robot to the reset position."
         )
+
+    def overwrite_command_for_safety(self, action, duration, joint_vel_limit_scale):
+        action_before = action.copy()
+        action, duration = super().overwrite_command_for_safety(
+            action, duration, joint_vel_limit_scale
+        )
+        self._joint_command_overwrite_sum += np.abs(action - action_before).sum()
+        if np.abs(action - action_before).max() > 1e-3:
+            self._joint_command_warning_count += 1
+            print(
+                f"\033[33m[{self.__class__.__name__}] "
+                "Joint command was clipped by the velocity limit.\033[0m"
+            )
+        return action, duration
 
     def _set_action(self, action, duration=None, joint_vel_limit_scale=0.5, wait=False):
         start_time = time.time()

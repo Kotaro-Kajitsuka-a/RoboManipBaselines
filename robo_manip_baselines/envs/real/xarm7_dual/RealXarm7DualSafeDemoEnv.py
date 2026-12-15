@@ -8,6 +8,7 @@ from .RealXarm7DualDemoEnv import RealXarm7DualDemoEnv
 
 class RealXarm7DualSafeDemoEnv(RealXarm7DualDemoEnv):
     def _reset_robot(self):
+        self._report_joint_command_overwrites()
         arms = (("left", self.xarm_api_left), ("right", self.xarm_api_right))
         targets = {}
         try:
