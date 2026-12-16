@@ -9,7 +9,7 @@ def get_env_names(operation_parent_module_str="robo_manip_baselines.envs.operati
     env_names = [
         name[len(operation_module_prefix) :]
         for _, name, _ in pkgutil.iter_modules(operation_parent_module.__path__)
-        if name.startswith(operation_module_prefix)
+        if name.startswith(operation_module_prefix) and name != "OperationRealXarm7Demo"
     ]
 
     return env_names
