@@ -47,6 +47,7 @@ def main():
     import pyrealsense2 as rs
 
     parser = argparse.ArgumentParser(description=__doc__)
+    markers.add_opening_args(parser)
     parser.add_argument("--frames", type=int, help="Headless measurement over N frames")
     args = parser.parse_args()
     if args.frames is not None and args.frames < 1:
@@ -69,7 +70,10 @@ def main():
         dist = np.float32(intr.coeffs[:5])
         detector = SlideDetector(K, dist)
         cam_from_base = np.linalg.inv(detector.base)
-        print(f"Camera {markers.USE_SERIAL} | base Y | calibration range ~2-150 mm")
+        print(
+            f"Camera {markers.USE_SERIAL} | base Y | calibration range ~2-150 mm"
+            f" | correction {args.opening_correction} | bias {args.opening_bias_mm} mm"
+        )
         samples = []
         count = 0
         window = "OpenDrawer - measured vs reconstructed"
@@ -87,7 +91,12 @@ def main():
             if poses is not None:
                 outer, inner = poses
                 try:
-                    fitted, raw, corrected = reconstruct(outer, inner)
+                    fitted, raw, corrected = reconstruct(
+                        outer,
+                        inner,
+                        opening_correction=args.opening_correction,
+                        opening_bias_mm=args.opening_bias_mm,
+                    )
                 except ValueError as error:
                     lines = [str(error)]
                 else:
