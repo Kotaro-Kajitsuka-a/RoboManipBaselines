@@ -36,6 +36,40 @@ RES_W, RES_H, FPS = 1920, 1080, 30
 USE_SERIAL = "332522070075"
 
 
+# ManiSkill panel 6 relative to roof panel 1, after the drawer settles.
+CLOSED_X_M = -0.1665
+PANEL_Z_M = -0.07025
+# 2026-12-16, 075 / 1213, 1920x1080. Equal-weight linear fit at
+# ~2, 50, 100, 150 mm. Raw means in mm: (-11.110825 + -7.736868) / 2,
+# 38.708922, 91.074410, 146.276565. The first setting is approximate.
+OPENING_SCALE = 0.95036067266
+OPENING_OFFSET_M = 0.012149895865
+MAX_ROTATION_DEG = 5.0
+
+
+def reconstruct_inner_panel(outer, inner):
+    """Return reconstructed base pose and signed raw/corrected travel in metres."""
+    if not (np.isfinite(outer).all() and np.isfinite(inner).all()):
+        raise ValueError("Non-finite panel pose")
+    rotation = outer[:3, :3]
+    relative = rotation.T @ inner[:3, :3]
+    angle = np.degrees(np.arccos(np.clip((np.trace(relative) - 1) / 2, -1, 1)))
+    if not np.isfinite(angle) or angle >= MAX_ROTATION_DEG:
+        raise ValueError(f"Relative rotation {angle:.1f} deg - rejected")
+
+    # Solve base Y = outer Y + R_yx * local X + R_yz * panel Z.
+    axis_y = rotation[1, 0]
+    if abs(axis_y) < 0.1:
+        raise ValueError("Slide axis nearly perpendicular to base Y")
+    delta_y = inner[1, 3] - outer[1, 3]
+    local_x = (delta_y - rotation[1, 2] * PANEL_Z_M) / axis_y
+    raw = CLOSED_X_M - local_x
+    corrected = OPENING_SCALE * raw + OPENING_OFFSET_M
+    result = outer.copy()
+    result[:3, 3] += rotation @ [CLOSED_X_M - corrected, 0, PANEL_Z_M]
+    return result, raw, corrected
+
+
 def rotation_z(rad: float) -> np.ndarray:
     c = np.cos(rad)
     s = np.sin(rad)

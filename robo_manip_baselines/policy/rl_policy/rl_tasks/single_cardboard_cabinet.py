@@ -23,6 +23,7 @@ from robo_manip_baselines.policy.rl_policy.rl_tasks.cabinet_marker_detection imp
     build_small_board,
     estimate_big_board_outer_pose,
     estimate_small_board_pose,
+    reconstruct_inner_panel,
     transform_from_rvec_tvec,
 )
 
@@ -80,6 +81,7 @@ class CabinetMarkerPoseProvider:
         self._thread: Optional[threading.Thread] = None
         self._latest_outer_transform: Optional[np.ndarray] = None
         self._latest_inner_transform: Optional[np.ndarray] = None
+        self._policy_panels: Optional[Tuple[np.ndarray, np.ndarray]] = None
         self._latest_front_rgb: Optional[np.ndarray] = None
         self._latest_outer_marker_seq = 0
         self._latest_inner_marker_seq = 0
@@ -90,12 +92,10 @@ class CabinetMarkerPoseProvider:
         self._small_dict = aruco.getPredefinedDictionary(SMALL_BOARD_DICT_ID)
         self._aruco_params = aruco.DetectorParameters()
         self._big_detector = aruco.ArucoDetector(self._big_dict, self._aruco_params)
-        self._small_detector = aruco.ArucoDetector(
-            self._small_dict, self._aruco_params
-        )
+        self._small_detector = aruco.ArucoDetector(self._small_dict, self._aruco_params)
         self._small_board = build_small_board(self._small_dict)
         self._big_board = build_big_board(self._big_dict)
-        self._base_T_cam = np.loadtxt(self.calib_path).astype(np.float32)
+        self._base_T_cam = np.loadtxt(self.calib_path)
 
     def start(self) -> None:
         if self._thread and self._thread.is_alive():
@@ -123,6 +123,31 @@ class CabinetMarkerPoseProvider:
             if self._latest_inner_transform is None:
                 return None, None
             return self._latest_inner_transform.copy(), self._latest_inner_marker_seq
+
+    def get_policy_panels(self) -> Tuple[np.ndarray, np.ndarray]:
+        with self._lock:
+            if self._policy_panels is None:
+                raise RuntimeError(
+                    "No valid same-frame cabinet panel pair available yet."
+                )
+            outer, inner = self._policy_panels
+            return outer.copy(), inner.copy()
+
+    def _update_panels(self, outer: np.ndarray, inner: Optional[np.ndarray]) -> None:
+        fitted = None
+        if inner is not None:
+            try:
+                fitted, _, _ = reconstruct_inner_panel(outer, inner)
+            except ValueError:
+                # Keep the previous pair and let the rollout detect stale input.
+                pass
+        with self._lock:
+            self._latest_outer_transform = outer
+            self._latest_outer_marker_seq += 1
+            if fitted is not None:
+                self._latest_inner_transform = inner
+                self._latest_inner_marker_seq += 1
+                self._policy_panels = (outer, fitted)
 
     def get_latest_front_rgb(self) -> Optional[np.ndarray]:
         with self._lock:
@@ -199,12 +224,10 @@ class CabinetMarkerPoseProvider:
                     K,
                     dist_coeffs,
                 )
+                base_T_inner = None
                 if small_rvec is not None and small_tvec is not None:
                     cam_T_inner = transform_from_rvec_tvec(small_rvec, small_tvec)
                     base_T_inner = self._base_T_cam @ cam_T_inner
-                    with self._lock:
-                        self._latest_inner_transform = base_T_inner.copy()
-                        self._latest_inner_marker_seq += 1
 
                 corners, ids, _ = self._big_detector.detectMarkers(gray)
                 outer_rvec, outer_tvec = estimate_big_board_outer_pose(
@@ -219,9 +242,7 @@ class CabinetMarkerPoseProvider:
 
                 cam_T_outer = transform_from_rvec_tvec(outer_rvec, outer_tvec)
                 base_T_outer = self._base_T_cam @ cam_T_outer
-                with self._lock:
-                    self._latest_outer_transform = base_T_outer.copy()
-                    self._latest_outer_marker_seq += 1
+                self._update_panels(base_T_outer, base_T_inner)
         except Exception as exc:
             print(
                 f"[CabinetMarkerPoseProvider] Error during detection loop: {exc}",
@@ -262,17 +283,7 @@ class SingleCardboardCabinetTask:
         return position, rotation_6d
 
     def get_extra_state(self) -> Dict[str, np.ndarray]:
-        outer_T, _outer_seq = self._provider.get_latest_outer_transform()
-        inner_T, _inner_seq = self._provider.get_latest_inner_transform()
-        if outer_T is None:
-            raise RuntimeError(
-                "[SingleCardboardCabinetTask] Outer marker panel pose not available yet."
-            )
-        if inner_T is None:
-            raise RuntimeError(
-                "[SingleCardboardCabinetTask] Inner marker panel pose not available yet."
-            )
-
+        outer_T, inner_T = self._provider.get_policy_panels()
         inner_pos, inner_rot6d = self._panel_state(inner_T, "inner marker panel")
         outer_pos, outer_rot6d = self._panel_state(outer_T, "outer marker panel")
         return {
