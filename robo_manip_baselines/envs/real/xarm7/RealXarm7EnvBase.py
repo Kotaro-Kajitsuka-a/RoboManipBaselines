@@ -16,6 +16,7 @@ from ..RealEnvBase import RealEnvBase
 
 
 class RealXarm7EnvBase(RealEnvBase):
+    collision_sensitivity = 3
     action_space = Box(
         low=np.array(
             [
@@ -96,7 +97,7 @@ class RealXarm7EnvBase(RealEnvBase):
         self.xarm_api.clean_error()
         self.xarm_api.set_mode(6)
         self.xarm_api.set_state(0)
-        self.xarm_api.set_collision_sensitivity(1)
+        self.xarm_api.set_collision_sensitivity(self.collision_sensitivity)
         self.xarm_api.clean_gripper_error()
         self.xarm_api.set_gripper_mode(0)
         self.xarm_api.set_gripper_enable(True)
