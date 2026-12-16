@@ -156,6 +156,11 @@ register(
     entry_point="robo_manip_baselines.envs.real.xarm7:RealXarm7DemoEnv",
 )
 
+register(
+    id="robo_manip_baselines/RealXarm7SafeDemoEnv-v0",
+    entry_point="robo_manip_baselines.envs.real.xarm7.RealXarm7SafeDemoEnv:RealXarm7SafeDemoEnv",
+)
+
 ## xArm7-Dual
 register(
     id="robo_manip_baselines/RealXarm7DualDemoEnv-v0",

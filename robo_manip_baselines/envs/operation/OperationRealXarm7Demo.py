@@ -15,6 +15,8 @@ class GraspPhase(GraspPhaseBase):
 
 
 class OperationRealXarm7Demo:
+    env_id = "robo_manip_baselines/RealXarm7DemoEnv-v0"
+
     def __init__(self, robot_ip, camera_ids, gelsight_ids=None):
         self.robot_ip = robot_ip
         self.camera_ids = camera_ids
@@ -23,7 +25,7 @@ class OperationRealXarm7Demo:
 
     def setup_env(self, render_mode="human"):
         self.env = gym.make(
-            "robo_manip_baselines/RealXarm7DemoEnv-v0",
+            self.env_id,
             robot_ip=self.robot_ip,
             camera_ids=self.camera_ids,
             gelsight_ids=self.gelsight_ids,

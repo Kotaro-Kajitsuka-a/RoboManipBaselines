@@ -9,7 +9,7 @@ python ./robo_manip_baselines/bin/CreatePpoCusMetaInfo.py \
   --output "robo_manip_baselines/checkpoint/PpoCus/OpenDrawer/model_meta_info.pkl" \
   --force
 
-python ./robo_manip_baselines/bin/Rollout.py RLPolicy RealXarm7Demo \
+uv run python ./robo_manip_baselines/bin/Rollout.py RLPolicy RealXarm7SafeDemo \
   --checkpoint robo_manip_baselines/checkpoint/PpoCus/OpenDrawer/ckpt_41.pt \
   --wait_before_start \
   --skip_draw 50000 \
