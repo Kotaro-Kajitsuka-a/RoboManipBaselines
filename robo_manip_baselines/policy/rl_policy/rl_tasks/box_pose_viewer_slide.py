@@ -47,7 +47,6 @@ def main():
     import pyrealsense2 as rs
 
     parser = argparse.ArgumentParser(description=__doc__)
-    markers.add_opening_args(parser)
     parser.add_argument("--frames", type=int, help="Headless measurement over N frames")
     args = parser.parse_args()
     if args.frames is not None and args.frames < 1:
@@ -70,10 +69,7 @@ def main():
         dist = np.float32(intr.coeffs[:5])
         detector = SlideDetector(K, dist)
         cam_from_base = np.linalg.inv(detector.base)
-        print(
-            f"Camera {markers.USE_SERIAL} | base Y | calibration range ~2-150 mm"
-            f" | correction {args.opening_correction} | bias {args.opening_bias_mm} mm"
-        )
+        print(f"Camera {markers.USE_SERIAL} | base Y")
         samples = []
         count = 0
         window = "OpenDrawer - measured vs reconstructed"
@@ -91,20 +87,13 @@ def main():
             if poses is not None:
                 outer, inner = poses
                 try:
-                    fitted, raw, corrected = reconstruct(
-                        outer,
-                        inner,
-                        opening_correction=args.opening_correction,
-                        opening_bias_mm=args.opening_bias_mm,
-                    )
+                    fitted, opening = reconstruct(outer, inner)
                 except ValueError as error:
                     lines = [str(error)]
                 else:
-                    lines = [
-                        f"Opening   raw {raw * 1000:+.1f} mm    corrected {corrected * 1000:+.1f} mm"
-                    ]
+                    lines = [f"Opening {opening * 1000:+.1f} mm"]
                     if args.frames:
-                        samples.append([raw * 1000, corrected * 1000])
+                        samples.append(opening * 1000)
                     for label, pose in [
                         ("Outer", outer),
                         ("Measured", inner),
@@ -165,7 +154,7 @@ def main():
             if not samples:
                 raise SystemExit("No valid marker pair")
             print(
-                f"{len(samples)}/{count} valid | mean raw, corrected (mm): {np.mean(samples, axis=0).round(2)}"
+                f"{len(samples)}/{count} valid | mean opening (mm): {np.mean(samples):.2f}"
             )
     finally:
         pipeline.stop()

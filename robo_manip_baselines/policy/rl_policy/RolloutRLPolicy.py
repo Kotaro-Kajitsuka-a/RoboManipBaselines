@@ -102,9 +102,6 @@ class RolloutRLPolicy(RolloutBase):
     """Single xArm7 rollout for the ManiSkill cardboard-cabinet PPO policy."""
 
     def set_additional_args(self, parser):
-        from .rl_tasks.cabinet_marker_detection import add_opening_args
-
-        add_opening_args(parser)
         parser.add_argument(
             "--rl-log-tsv",
             action="store_true",
@@ -151,15 +148,6 @@ class RolloutRLPolicy(RolloutBase):
         params = task_cfg.get("params", {}) if isinstance(task_cfg, dict) else {}
         if not isinstance(params, dict):
             raise TypeError("model_meta_info['rl_task']['params'] must be a dict.")
-        params = dict(
-            params,
-            opening_correction=self.args.opening_correction,
-            opening_bias_mm=self.args.opening_bias_mm,
-        )
-        print(
-            f"[OpenDrawer] correction={self.args.opening_correction} "
-            f"bias={self.args.opening_bias_mm} mm"
-        )
         self.rl_task_handler = build_rl_task(self, params)
 
     def setup_policy(self):

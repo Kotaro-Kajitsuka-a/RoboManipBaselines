@@ -70,16 +70,12 @@ class CabinetMarkerPoseProvider:
         res_w: int = RES_W,
         res_h: int = RES_H,
         fps: int = FPS,
-        opening_correction: float = 1.0,
-        opening_bias_mm: float = 0.0,
     ) -> None:
         self.serial = serial
         self.calib_path = Path(calib_path)
         self.res_w = int(res_w)
         self.res_h = int(res_h)
         self.fps = int(fps)
-        self.opening_correction = opening_correction
-        self.opening_bias_mm = opening_bias_mm
 
         self._stop_event = threading.Event()
         self._thread: Optional[threading.Thread] = None
@@ -141,12 +137,7 @@ class CabinetMarkerPoseProvider:
         fitted = None
         if inner is not None:
             try:
-                fitted, _, _ = reconstruct_inner_panel(
-                    outer,
-                    inner,
-                    opening_correction=self.opening_correction,
-                    opening_bias_mm=self.opening_bias_mm,
-                )
+                fitted, _ = reconstruct_inner_panel(outer, inner)
             except ValueError:
                 # Keep the previous pair and let the rollout detect stale input.
                 pass
@@ -270,15 +261,7 @@ class SingleCardboardCabinetTask:
     def __post_init__(self) -> None:
         params = dict(self.params) if isinstance(self.params, Mapping) else {}
         provider_kwargs = {}
-        for key in (
-            "serial",
-            "calib_path",
-            "res_w",
-            "res_h",
-            "fps",
-            "opening_correction",
-            "opening_bias_mm",
-        ):
+        for key in ("serial", "calib_path", "res_w", "res_h", "fps"):
             if key in params:
                 provider_kwargs[key] = params[key]
         self._provider = CabinetMarkerPoseProvider(**provider_kwargs)

@@ -39,51 +39,11 @@ USE_SERIAL = "314422070401"
 # ManiSkill panel 6 relative to roof panel 1, after the drawer settles.
 CLOSED_X_M = -0.1665
 PANEL_Z_M = -0.07025
-# 2026-12-16, 075 / 1213, 1920x1080. Equal-weight linear fit at
-# ~2, 50, 100, 150 mm. Raw means in mm: (-11.110825 + -7.736868) / 2,
-# 38.708922, 91.074410, 146.276565. The first setting is approximate.
-OPENING_SCALE = 0.95036067266
-OPENING_OFFSET_M = 0.012149895865
 MAX_ROTATION_DEG = 5.0
 
 
-def add_opening_args(parser):
-    def fraction(value):
-        value = float(value)
-        if not 0 <= value <= 1:
-            raise ValueError("Expected a fraction between 0 and 1")
-        return value
-
-    def finite_mm(value):
-        value = float(value)
-        if not np.isfinite(value):
-            raise ValueError("Expected a finite offset in mm")
-        return value
-
-    parser.add_argument(
-        "--oc",
-        "--opening-correction",
-        dest="opening_correction",
-        type=fraction,
-        default=1.0,
-        metavar="0..1",
-        help="Fraction of the fitted opening correction (0 raw, 1 full).",
-    )
-    parser.add_argument(
-        "--ob",
-        "--opening-bias-mm",
-        dest="opening_bias_mm",
-        type=finite_mm,
-        default=0.0,
-        metavar="MM",
-        help="Signed offset in mm added after opening correction.",
-    )
-
-
-def reconstruct_inner_panel(
-    outer, inner, *, opening_correction=1.0, opening_bias_mm=0.0
-):
-    """Return reconstructed base pose and signed raw/corrected travel in metres."""
+def reconstruct_inner_panel(outer, inner):
+    """Return reconstructed base pose and signed opening in metres."""
     if not (np.isfinite(outer).all() and np.isfinite(inner).all()):
         raise ValueError("Non-finite panel pose")
     rotation = outer[:3, :3]
@@ -98,13 +58,9 @@ def reconstruct_inner_panel(
         raise ValueError("Slide axis nearly perpendicular to base Y")
     delta_y = inner[1, 3] - outer[1, 3]
     local_x = (delta_y - rotation[1, 2] * PANEL_Z_M) / axis_y
-    raw = CLOSED_X_M - local_x
-    calibrated = OPENING_SCALE * raw + OPENING_OFFSET_M
-    corrected = (1 - opening_correction) * raw + opening_correction * calibrated
-    corrected += opening_bias_mm / 1000
     result = outer.copy()
-    result[:3, 3] += rotation @ [CLOSED_X_M - corrected, 0, PANEL_Z_M]
-    return result, raw, corrected
+    result[:3, 3] += rotation @ [local_x, 0, PANEL_Z_M]
+    return result, CLOSED_X_M - local_x
 
 
 def rotation_z(rad: float) -> np.ndarray:
