@@ -9,11 +9,10 @@ python ./robo_manip_baselines/bin/CreatePpoCusMetaInfo.py \
   --output "robo_manip_baselines/checkpoint/PpoCus/OpenDrawer/model_meta_info.pkl" \
   --force
 
-uv run python ./robo_manip_baselines/bin/Rollout.py RLPolicy RealXarm7SafeDemo \
-  --checkpoint robo_manip_baselines/checkpoint/PpoCus/OpenDrawer/ckpt_41.pt \
-  --wait_before_start \
-  --skip_draw 50000 \
-  --config ./robo_manip_baselines/envs/configs/RealXarm7DemoEnvCabinetOpen.yaml \
-  --world_idx_repeat_count 45
+python ./robo_manip_baselines/bin/Rollout.py RLPolicy RealXarm7SafeDemo \
+  --checkpoint robo_manip_baselines/checkpoint/PpoCus/OpenDrawer/0616_002_ckpt_271.pt   \
+  --wait_before_start   --skip_draw 50000  \
+   --config ./robo_manip_baselines/envs/configs/RealXarm7DemoEnvCabinetOpen.yaml   \
+   --world_idx_repeat_count 45 --save_rollout --oc 0
 
 ###########################################################################
