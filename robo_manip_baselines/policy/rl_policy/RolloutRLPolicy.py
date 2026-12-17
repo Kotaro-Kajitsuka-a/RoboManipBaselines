@@ -444,7 +444,7 @@ class RolloutRLPolicy(RolloutBase):
                 f"[{self.__class__.__name__}] WARNING: {label} stagnated for {stagnation} steps.",
                 flush=True,
             )
-        if stagnation >= 4:
+        if stagnation >= 10:
             raise RuntimeError(
                 f"[{self.__class__.__name__}] {label} stalled for {stagnation} steps."
             )

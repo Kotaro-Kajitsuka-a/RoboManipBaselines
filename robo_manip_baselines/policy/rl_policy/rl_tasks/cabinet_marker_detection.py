@@ -31,9 +31,9 @@ SMALL_BOARD_H_M = SMALL_BOARD_MARKER_LENGTH_M
 SMALL_BOARD_TARGET_Y_OFFSET_M = -0.0825
 SMALL_BOARD_TARGET_RY_OFFSET_RAD = np.deg2rad(-90.0)
 
-BASE_CENTER_T_PATH = Path("robo_manip_baselines/calib/base_center_T_oblique_1213.calib")
+BASE_CENTER_T_PATH = Path("robo_manip_baselines/calib/base_center_T_oblique_1217.calib")
 RES_W, RES_H, FPS = 1920, 1080, 30
-USE_SERIAL = "332522070075"
+USE_SERIAL = "314422070401"
 
 
 # ManiSkill panel 6 relative to roof panel 1, after the drawer settles.
