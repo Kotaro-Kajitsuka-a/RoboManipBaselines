@@ -20,9 +20,10 @@ $ pip install -e .
 Install [LeRobot](https://github.com/huggingface/lerobot) by the following commands.
 ```console
 # Go to any directory
-$ git clone https://github.com/huggingface/lerobot -b v0.4.4
+$ git clone https://github.com/huggingface/lerobot
 $ cd lerobot
-$ pip install -e .[pi]
+$ git checkout 9fda2ddb130ac4a9b5187da776013bdef5c2e609
+$ pip install -e ".[pi,dataset,training]"
 ```
 
 ### Env 3: Environment for rollout
@@ -66,7 +67,7 @@ Here is an example command for UR5e.
 $ lerobot-train \
   --dataset.root=<lerobot_dataset_dir> \
   --output_dir=<checkpoint_dir> \
-  --dataset.repo_id=null \
+  --dataset.repo_id=local_dataset \
   --policy.type=pi0 \
   --job_name=pi0_training \
   --policy.pretrained_path=lerobot/pi0_base \
