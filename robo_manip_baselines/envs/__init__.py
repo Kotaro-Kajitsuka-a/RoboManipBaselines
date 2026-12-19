@@ -71,6 +71,13 @@ register(
     entry_point="robo_manip_baselines.envs.mujoco:MujocoUR5eLiftingi_I7Env",
 )
 
+for object_idx in range(11):
+    register(
+        id=f"robo_manip_baselines/MujocoUR5eLiftingi_I{object_idx}_longEnv-v0",
+        entry_point="robo_manip_baselines.envs.mujoco.ur5e.MujocoUR5eLiftingiLongEnv:MujocoUR5eLiftingiLongEnv",
+        kwargs={"object_idx": object_idx},
+    )
+
 ## UR5e-Dual
 register(
     id="robo_manip_baselines/MujocoUR5eDualCableEnv-v0",

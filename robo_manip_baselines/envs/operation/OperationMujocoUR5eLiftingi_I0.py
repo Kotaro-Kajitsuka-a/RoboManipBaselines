@@ -9,6 +9,8 @@ class GraspPhase(GraspPhaseBase):
 
 
 class OperationMujocoUR5eLiftingi_I0:
+    env_id = "robo_manip_baselines/MujocoUR5eLiftingi_I0Env-v0"
+
     def set_additional_args(self, parser):
         super().set_additional_args(parser)
         parser.add_argument(
@@ -19,7 +21,7 @@ class OperationMujocoUR5eLiftingi_I0:
 
     def setup_env(self, render_mode="human"):
         self.env = gym.make(
-            "robo_manip_baselines/MujocoUR5eLiftingi_I0Env-v0",
+            self.env_id,
             render_mode=render_mode,
             allow_out_of_range_world_idx=self.args.allow_out_of_range_world_idx,
         )
