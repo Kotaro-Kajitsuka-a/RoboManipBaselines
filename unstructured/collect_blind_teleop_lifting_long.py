@@ -11,14 +11,22 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 DATASET_DIR = REPO_ROOT / "robo_manip_baselines" / "dataset"
 SEEN_OBJECT_IDS = (0, 1, 2, 3, 4)
 TRAINING_TRIALS_PER_OBJECT = 15
+VALIDATION_TRIALS_PER_OBJECT = 5
+VALIDATION_WORLD_SUFFIX_START = 50
 
 
 def create_trials():
-    trials = [
-        (object_id, 100 * object_id + suffix)
-        for object_id in SEEN_OBJECT_IDS
-        for suffix in range(TRAINING_TRIALS_PER_OBJECT)
-    ]
+    assert 0 <= TRAINING_TRIALS_PER_OBJECT <= VALIDATION_WORLD_SUFFIX_START
+    assert 0 <= VALIDATION_TRIALS_PER_OBJECT <= 100 - VALIDATION_WORLD_SUFFIX_START
+    trials = []
+    for object_id in SEEN_OBJECT_IDS:
+        base = 100 * object_id
+        for offset in range(TRAINING_TRIALS_PER_OBJECT):
+            trials.append(("training", object_id, base + offset))
+        for offset in range(VALIDATION_TRIALS_PER_OBJECT):
+            trials.append(
+                ("validation", object_id, base + VALIDATION_WORLD_SUFFIX_START + offset)
+            )
     random.shuffle(trials)
     return trials
 
@@ -30,7 +38,7 @@ def main():
     )
     args = parser.parse_args()
 
-    training_dir = DATASET_DIR / "DatasetMujocoUR5eLiftingiLong" / "training"
+    dataset_dir = DATASET_DIR / "DatasetMujocoUR5eLiftingiLong"
     log_dir = DATASET_DIR / "blind_teleop_lifting_long_logs"
     log_dir.mkdir(parents=True, exist_ok=True)
     session = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
@@ -38,17 +46,17 @@ def main():
 
     with (log_dir / f"session_{session}.log").open("x") as log:
         print(f"seen_object_ids={SEEN_OBJECT_IDS}", file=log)
-        for index, (object_id, world_idx) in enumerate(trials, 1):
+        for index, (split, object_id, world_idx) in enumerate(trials, 1):
             env_name = f"MujocoUR5eLiftingi_I{object_id}_long"
             demo_name = f"WrenchPredObject{object_id}"
-            destination = training_dir / demo_name
+            destination = dataset_dir / split / demo_name
             episode_pattern = f"{demo_name}_world{world_idx}_*.rmb"
             if any(destination.glob(episode_pattern)):
                 continue
 
             print(f"[{index}/{len(trials)}] Start the next trial.", flush=True)
             print(
-                f"trial={index} env={env_name} world_idx={world_idx}",
+                f"trial={index} split={split} env={env_name} world_idx={world_idx}",
                 file=log,
                 flush=True,
             )
@@ -92,7 +100,7 @@ def main():
             for run in {episode.parent for episode in episodes}:
                 if not any(run.iterdir()):
                     run.rmdir()
-    print(f"Finished. Dataset: {training_dir}")
+    print(f"Finished. Dataset: {dataset_dir}")
 
 
 if __name__ == "__main__":
