@@ -9,7 +9,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DATASET_DIR = REPO_ROOT / "robo_manip_baselines" / "dataset"
-SEEN_OBJECT_IDS = (1, 3, 5, 7, 9)
+SEEN_OBJECT_IDS = (0, 1, 2, 3, 4)
 TRAINING_TRIALS_PER_OBJECT = 15
 
 
