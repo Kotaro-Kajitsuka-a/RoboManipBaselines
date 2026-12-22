@@ -1,0 +1,171 @@
+#!/usr/bin/env bash
+set -eu
+
+source scripts/FutureImaginationDec/LiftingLong/Dec22Image/paths.sh
+
+eval_dir="$results/baseline"
+mkdir -p "$eval_dir"
+
+# Evaluate one seed at a time.
+rollout_dirs=()
+for seed in 42 52 62; do
+  checkpoint_path="$dp/baseline_seed$seed/policy_last.ckpt"
+
+  python robo_manip_baselines/bin/Rollout.py \
+    DiffusionPolicy MujocoUR5eLiftingi_I0_long \
+    --demo_name "MujocoUR5eLiftingi_I0_long_${run_id}_baseline_trainseed${seed}" \
+    --checkpoint "$checkpoint_path" \
+    --seed 42 \
+    --world_idx_list {70..79} \
+    --auto_exit \
+    --max_duration 30 \
+    --save_rollout \
+    --result_filename "$eval_dir/trainseed${seed}_I0.yaml" \
+    --no_plot \
+    --no_render
+
+  python robo_manip_baselines/bin/Rollout.py \
+    DiffusionPolicy MujocoUR5eLiftingi_I1_long \
+    --demo_name "MujocoUR5eLiftingi_I1_long_${run_id}_baseline_trainseed${seed}" \
+    --checkpoint "$checkpoint_path" \
+    --seed 42 \
+    --world_idx_list {170..179} \
+    --auto_exit \
+    --max_duration 30 \
+    --save_rollout \
+    --result_filename "$eval_dir/trainseed${seed}_I1.yaml" \
+    --no_plot \
+    --no_render
+
+  python robo_manip_baselines/bin/Rollout.py \
+    DiffusionPolicy MujocoUR5eLiftingi_I2_long \
+    --demo_name "MujocoUR5eLiftingi_I2_long_${run_id}_baseline_trainseed${seed}" \
+    --checkpoint "$checkpoint_path" \
+    --seed 42 \
+    --world_idx_list {270..279} \
+    --auto_exit \
+    --max_duration 30 \
+    --save_rollout \
+    --result_filename "$eval_dir/trainseed${seed}_I2.yaml" \
+    --no_plot \
+    --no_render
+
+  python robo_manip_baselines/bin/Rollout.py \
+    DiffusionPolicy MujocoUR5eLiftingi_I3_long \
+    --demo_name "MujocoUR5eLiftingi_I3_long_${run_id}_baseline_trainseed${seed}" \
+    --checkpoint "$checkpoint_path" \
+    --seed 42 \
+    --world_idx_list {370..379} \
+    --auto_exit \
+    --max_duration 30 \
+    --save_rollout \
+    --result_filename "$eval_dir/trainseed${seed}_I3.yaml" \
+    --no_plot \
+    --no_render
+
+  python robo_manip_baselines/bin/Rollout.py \
+    DiffusionPolicy MujocoUR5eLiftingi_I4_long \
+    --demo_name "MujocoUR5eLiftingi_I4_long_${run_id}_baseline_trainseed${seed}" \
+    --checkpoint "$checkpoint_path" \
+    --seed 42 \
+    --world_idx_list {470..479} \
+    --auto_exit \
+    --max_duration 30 \
+    --save_rollout \
+    --result_filename "$eval_dir/trainseed${seed}_I4.yaml" \
+    --no_plot \
+    --no_render
+
+  python robo_manip_baselines/bin/Rollout.py \
+    DiffusionPolicy MujocoUR5eLiftingi_I5_long \
+    --demo_name "MujocoUR5eLiftingi_I5_long_${run_id}_baseline_trainseed${seed}" \
+    --checkpoint "$checkpoint_path" \
+    --seed 42 \
+    --world_idx_list {570..579} \
+    --auto_exit \
+    --max_duration 30 \
+    --save_rollout \
+    --result_filename "$eval_dir/trainseed${seed}_I5.yaml" \
+    --no_plot \
+    --no_render
+
+  python robo_manip_baselines/bin/Rollout.py \
+    DiffusionPolicy MujocoUR5eLiftingi_I6_long \
+    --demo_name "MujocoUR5eLiftingi_I6_long_${run_id}_baseline_trainseed${seed}" \
+    --checkpoint "$checkpoint_path" \
+    --seed 42 \
+    --world_idx_list {670..679} \
+    --auto_exit \
+    --max_duration 30 \
+    --save_rollout \
+    --result_filename "$eval_dir/trainseed${seed}_I6.yaml" \
+    --no_plot \
+    --no_render
+
+  python robo_manip_baselines/bin/Rollout.py \
+    DiffusionPolicy MujocoUR5eLiftingi_I7_long \
+    --demo_name "MujocoUR5eLiftingi_I7_long_${run_id}_baseline_trainseed${seed}" \
+    --checkpoint "$checkpoint_path" \
+    --seed 42 \
+    --world_idx_list {770..779} \
+    --auto_exit \
+    --max_duration 30 \
+    --save_rollout \
+    --result_filename "$eval_dir/trainseed${seed}_I7.yaml" \
+    --no_plot \
+    --no_render
+
+  python robo_manip_baselines/bin/Rollout.py \
+    DiffusionPolicy MujocoUR5eLiftingi_I8_long \
+    --demo_name "MujocoUR5eLiftingi_I8_long_${run_id}_baseline_trainseed${seed}" \
+    --checkpoint "$checkpoint_path" \
+    --seed 42 \
+    --world_idx_list {870..879} \
+    --auto_exit \
+    --max_duration 30 \
+    --save_rollout \
+    --result_filename "$eval_dir/trainseed${seed}_I8.yaml" \
+    --no_plot \
+    --no_render
+
+  python robo_manip_baselines/bin/Rollout.py \
+    DiffusionPolicy MujocoUR5eLiftingi_I9_long \
+    --demo_name "MujocoUR5eLiftingi_I9_long_${run_id}_baseline_trainseed${seed}" \
+    --checkpoint "$checkpoint_path" \
+    --seed 42 \
+    --world_idx_list {970..979} \
+    --auto_exit \
+    --max_duration 30 \
+    --save_rollout \
+    --result_filename "$eval_dir/trainseed${seed}_I9.yaml" \
+    --no_plot \
+    --no_render
+
+  python robo_manip_baselines/bin/Rollout.py \
+    DiffusionPolicy MujocoUR5eLiftingi_I10_long \
+    --demo_name "MujocoUR5eLiftingi_I10_long_${run_id}_baseline_trainseed${seed}" \
+    --checkpoint "$checkpoint_path" \
+    --seed 42 \
+    --world_idx_list {1070..1079} \
+    --auto_exit \
+    --max_duration 30 \
+    --save_rollout \
+    --result_filename "$eval_dir/trainseed${seed}_I10.yaml" \
+    --no_plot \
+    --no_render
+
+  # Keep prior results on disk, but score only this run.
+  for object_id in {0..10}; do
+    object_dir="$eval_dir/rmb/WrenchPredObject$object_id"
+    mkdir -p "$object_dir"
+    demo="MujocoUR5eLiftingi_I${object_id}_long_${run_id}_baseline_trainseed${seed}"
+    for rollout in "$dataset/RolloutDiffusionPolicy_${demo}_"*; do
+      mv "$rollout" "$object_dir/"
+      rollout_dirs+=("$object_dir/${rollout##*/}")
+    done
+  done
+done
+
+python "$misc/AnalyzeLiftingLongSuccess.py" "${rollout_dirs[@]}" \
+  --output_dir "$eval_dir" \
+  --expected_episode_count 330
