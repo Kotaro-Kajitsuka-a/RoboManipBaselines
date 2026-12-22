@@ -1,0 +1,176 @@
+#!/usr/bin/env bash
+set -eu
+
+# Run from the repository root after train_baseline.sh.
+eval_timestamp=$(date +%Y%m%d_%H%M%S)
+eval_dir="robo_manip_baselines/dataset/tests/FutureImaginationDec/LiftingLong/eef_state_baseline_16obs_${eval_timestamp}_$$"
+rmb_dir="$eval_dir/rmb"
+mkdir -p "$rmb_dir"
+
+pids=()
+for train_seed in 42 52 62; do
+  (
+    checkpoint="robo_manip_baselines/checkpoint/DiffusionPolicy/DatasetMujocoUR5eLiftingiLong_EefPose_state_baseline_16obs_seed${train_seed}/policy_last.ckpt"
+
+    python robo_manip_baselines/bin/Rollout.py \
+      DiffusionPolicy MujocoUR5eLiftingi_I0_long \
+      --demo_name "MujocoUR5eLiftingi_I0_long_eef_state_baseline_16obs_trainseed${train_seed}_${eval_timestamp}_$$" \
+      --checkpoint "$checkpoint" \
+      --seed 42 \
+      --world_idx_list {70..79} \
+      --auto_exit \
+      --max_duration 30 \
+      --save_rollout \
+      --result_filename "$eval_dir/trainseed${train_seed}_I0.yaml" \
+      --no_plot \
+      --no_render
+
+    python robo_manip_baselines/bin/Rollout.py \
+      DiffusionPolicy MujocoUR5eLiftingi_I1_long \
+      --demo_name "MujocoUR5eLiftingi_I1_long_eef_state_baseline_16obs_trainseed${train_seed}_${eval_timestamp}_$$" \
+      --checkpoint "$checkpoint" \
+      --seed 42 \
+      --world_idx_list {170..179} \
+      --auto_exit \
+      --max_duration 30 \
+      --save_rollout \
+      --result_filename "$eval_dir/trainseed${train_seed}_I1.yaml" \
+      --no_plot \
+      --no_render
+
+    python robo_manip_baselines/bin/Rollout.py \
+      DiffusionPolicy MujocoUR5eLiftingi_I2_long \
+      --demo_name "MujocoUR5eLiftingi_I2_long_eef_state_baseline_16obs_trainseed${train_seed}_${eval_timestamp}_$$" \
+      --checkpoint "$checkpoint" \
+      --seed 42 \
+      --world_idx_list {270..279} \
+      --auto_exit \
+      --max_duration 30 \
+      --save_rollout \
+      --result_filename "$eval_dir/trainseed${train_seed}_I2.yaml" \
+      --no_plot \
+      --no_render
+
+    python robo_manip_baselines/bin/Rollout.py \
+      DiffusionPolicy MujocoUR5eLiftingi_I3_long \
+      --demo_name "MujocoUR5eLiftingi_I3_long_eef_state_baseline_16obs_trainseed${train_seed}_${eval_timestamp}_$$" \
+      --checkpoint "$checkpoint" \
+      --seed 42 \
+      --world_idx_list {370..379} \
+      --auto_exit \
+      --max_duration 30 \
+      --save_rollout \
+      --result_filename "$eval_dir/trainseed${train_seed}_I3.yaml" \
+      --no_plot \
+      --no_render
+
+    python robo_manip_baselines/bin/Rollout.py \
+      DiffusionPolicy MujocoUR5eLiftingi_I4_long \
+      --demo_name "MujocoUR5eLiftingi_I4_long_eef_state_baseline_16obs_trainseed${train_seed}_${eval_timestamp}_$$" \
+      --checkpoint "$checkpoint" \
+      --seed 42 \
+      --world_idx_list {470..479} \
+      --auto_exit \
+      --max_duration 30 \
+      --save_rollout \
+      --result_filename "$eval_dir/trainseed${train_seed}_I4.yaml" \
+      --no_plot \
+      --no_render
+
+    python robo_manip_baselines/bin/Rollout.py \
+      DiffusionPolicy MujocoUR5eLiftingi_I5_long \
+      --demo_name "MujocoUR5eLiftingi_I5_long_eef_state_baseline_16obs_trainseed${train_seed}_${eval_timestamp}_$$" \
+      --checkpoint "$checkpoint" \
+      --seed 42 \
+      --world_idx_list {570..579} \
+      --auto_exit \
+      --max_duration 30 \
+      --save_rollout \
+      --result_filename "$eval_dir/trainseed${train_seed}_I5.yaml" \
+      --no_plot \
+      --no_render
+
+    python robo_manip_baselines/bin/Rollout.py \
+      DiffusionPolicy MujocoUR5eLiftingi_I6_long \
+      --demo_name "MujocoUR5eLiftingi_I6_long_eef_state_baseline_16obs_trainseed${train_seed}_${eval_timestamp}_$$" \
+      --checkpoint "$checkpoint" \
+      --seed 42 \
+      --world_idx_list {670..679} \
+      --auto_exit \
+      --max_duration 30 \
+      --save_rollout \
+      --result_filename "$eval_dir/trainseed${train_seed}_I6.yaml" \
+      --no_plot \
+      --no_render
+
+    python robo_manip_baselines/bin/Rollout.py \
+      DiffusionPolicy MujocoUR5eLiftingi_I7_long \
+      --demo_name "MujocoUR5eLiftingi_I7_long_eef_state_baseline_16obs_trainseed${train_seed}_${eval_timestamp}_$$" \
+      --checkpoint "$checkpoint" \
+      --seed 42 \
+      --world_idx_list {770..779} \
+      --auto_exit \
+      --max_duration 30 \
+      --save_rollout \
+      --result_filename "$eval_dir/trainseed${train_seed}_I7.yaml" \
+      --no_plot \
+      --no_render
+
+    python robo_manip_baselines/bin/Rollout.py \
+      DiffusionPolicy MujocoUR5eLiftingi_I8_long \
+      --demo_name "MujocoUR5eLiftingi_I8_long_eef_state_baseline_16obs_trainseed${train_seed}_${eval_timestamp}_$$" \
+      --checkpoint "$checkpoint" \
+      --seed 42 \
+      --world_idx_list {870..879} \
+      --auto_exit \
+      --max_duration 30 \
+      --save_rollout \
+      --result_filename "$eval_dir/trainseed${train_seed}_I8.yaml" \
+      --no_plot \
+      --no_render
+
+    python robo_manip_baselines/bin/Rollout.py \
+      DiffusionPolicy MujocoUR5eLiftingi_I9_long \
+      --demo_name "MujocoUR5eLiftingi_I9_long_eef_state_baseline_16obs_trainseed${train_seed}_${eval_timestamp}_$$" \
+      --checkpoint "$checkpoint" \
+      --seed 42 \
+      --world_idx_list {970..979} \
+      --auto_exit \
+      --max_duration 30 \
+      --save_rollout \
+      --result_filename "$eval_dir/trainseed${train_seed}_I9.yaml" \
+      --no_plot \
+      --no_render
+
+    python robo_manip_baselines/bin/Rollout.py \
+      DiffusionPolicy MujocoUR5eLiftingi_I10_long \
+      --demo_name "MujocoUR5eLiftingi_I10_long_eef_state_baseline_16obs_trainseed${train_seed}_${eval_timestamp}_$$" \
+      --checkpoint "$checkpoint" \
+      --seed 42 \
+      --world_idx_list {1070..1079} \
+      --auto_exit \
+      --max_duration 30 \
+      --save_rollout \
+      --result_filename "$eval_dir/trainseed${train_seed}_I10.yaml" \
+      --no_plot \
+      --no_render
+
+    for object_id in {0..10}; do
+      object_dir="$rmb_dir/WrenchPredObject${object_id}"
+      mkdir -p "$object_dir"
+      mv "robo_manip_baselines/dataset/RolloutDiffusionPolicy_MujocoUR5eLiftingi_I${object_id}_long_eef_state_baseline_16obs_trainseed${train_seed}_${eval_timestamp}_$$_"* "$object_dir/"
+    done
+  ) &
+  pids+=("$!")
+done
+
+status=0
+for pid in "${pids[@]}"; do
+  wait "$pid" || status=1
+done
+if [ "$status" -ne 0 ]; then exit 1; fi
+
+python robo_manip_baselines/misc/futureimagination/AnalyzeLiftingLongSuccess.py \
+  "$rmb_dir" \
+  --output_dir "$eval_dir" \
+  --expected_episode_count 330
