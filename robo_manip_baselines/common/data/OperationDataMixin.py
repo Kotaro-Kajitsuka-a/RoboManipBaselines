@@ -56,10 +56,11 @@ class OperationDataMixin:
                 DataKey.get_rgb_image_key(camera_name),
                 self.info["rgb_images"][camera_name],
             )
-            self.data_manager.append_single_data(
-                DataKey.get_depth_image_key(camera_name),
-                self.info["depth_images"][camera_name],
-            )
+            if camera_name in self.info["depth_images"]:
+                self.data_manager.append_single_data(
+                    DataKey.get_depth_image_key(camera_name),
+                    self.info["depth_images"][camera_name],
+                )
         for rgb_tactile_name in self.env.unwrapped.rgb_tactile_names:
             self.data_manager.append_single_data(
                 DataKey.get_rgb_image_key(rgb_tactile_name),

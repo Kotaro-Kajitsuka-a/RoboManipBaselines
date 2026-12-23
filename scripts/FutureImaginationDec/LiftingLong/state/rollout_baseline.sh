@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -eu
 
+# Set LIFTING_CAMERA_MODE=all to render and save every RGB and depth view.
+camera_mode=${LIFTING_CAMERA_MODE:-right_rgb}
+
 # Run from the repository root after train_baseline.sh.
 eval_timestamp=$(date +%Y%m%d_%H%M%S)
 eval_dir="robo_manip_baselines/dataset/tests/FutureImaginationDec/LiftingLong/eef_state_baseline_${eval_timestamp}_$$"
@@ -14,6 +17,7 @@ for train_seed in 42 52 62; do
 
     python robo_manip_baselines/bin/Rollout.py \
       DiffusionPolicy MujocoUR5eLiftingi_I0_long \
+      --camera_mode "$camera_mode" \
       --demo_name "MujocoUR5eLiftingi_I0_long_eef_state_baseline_trainseed${train_seed}_${eval_timestamp}_$$" \
       --checkpoint "$checkpoint" \
       --seed 42 \
@@ -27,6 +31,7 @@ for train_seed in 42 52 62; do
 
     python robo_manip_baselines/bin/Rollout.py \
       DiffusionPolicy MujocoUR5eLiftingi_I1_long \
+      --camera_mode "$camera_mode" \
       --demo_name "MujocoUR5eLiftingi_I1_long_eef_state_baseline_trainseed${train_seed}_${eval_timestamp}_$$" \
       --checkpoint "$checkpoint" \
       --seed 42 \
@@ -40,6 +45,7 @@ for train_seed in 42 52 62; do
 
     python robo_manip_baselines/bin/Rollout.py \
       DiffusionPolicy MujocoUR5eLiftingi_I2_long \
+      --camera_mode "$camera_mode" \
       --demo_name "MujocoUR5eLiftingi_I2_long_eef_state_baseline_trainseed${train_seed}_${eval_timestamp}_$$" \
       --checkpoint "$checkpoint" \
       --seed 42 \
@@ -53,6 +59,7 @@ for train_seed in 42 52 62; do
 
     python robo_manip_baselines/bin/Rollout.py \
       DiffusionPolicy MujocoUR5eLiftingi_I3_long \
+      --camera_mode "$camera_mode" \
       --demo_name "MujocoUR5eLiftingi_I3_long_eef_state_baseline_trainseed${train_seed}_${eval_timestamp}_$$" \
       --checkpoint "$checkpoint" \
       --seed 42 \
@@ -66,6 +73,7 @@ for train_seed in 42 52 62; do
 
     python robo_manip_baselines/bin/Rollout.py \
       DiffusionPolicy MujocoUR5eLiftingi_I4_long \
+      --camera_mode "$camera_mode" \
       --demo_name "MujocoUR5eLiftingi_I4_long_eef_state_baseline_trainseed${train_seed}_${eval_timestamp}_$$" \
       --checkpoint "$checkpoint" \
       --seed 42 \
@@ -79,6 +87,7 @@ for train_seed in 42 52 62; do
 
     python robo_manip_baselines/bin/Rollout.py \
       DiffusionPolicy MujocoUR5eLiftingi_I5_long \
+      --camera_mode "$camera_mode" \
       --demo_name "MujocoUR5eLiftingi_I5_long_eef_state_baseline_trainseed${train_seed}_${eval_timestamp}_$$" \
       --checkpoint "$checkpoint" \
       --seed 42 \
@@ -92,6 +101,7 @@ for train_seed in 42 52 62; do
 
     python robo_manip_baselines/bin/Rollout.py \
       DiffusionPolicy MujocoUR5eLiftingi_I6_long \
+      --camera_mode "$camera_mode" \
       --demo_name "MujocoUR5eLiftingi_I6_long_eef_state_baseline_trainseed${train_seed}_${eval_timestamp}_$$" \
       --checkpoint "$checkpoint" \
       --seed 42 \
@@ -105,6 +115,7 @@ for train_seed in 42 52 62; do
 
     python robo_manip_baselines/bin/Rollout.py \
       DiffusionPolicy MujocoUR5eLiftingi_I7_long \
+      --camera_mode "$camera_mode" \
       --demo_name "MujocoUR5eLiftingi_I7_long_eef_state_baseline_trainseed${train_seed}_${eval_timestamp}_$$" \
       --checkpoint "$checkpoint" \
       --seed 42 \
@@ -118,6 +129,7 @@ for train_seed in 42 52 62; do
 
     python robo_manip_baselines/bin/Rollout.py \
       DiffusionPolicy MujocoUR5eLiftingi_I8_long \
+      --camera_mode "$camera_mode" \
       --demo_name "MujocoUR5eLiftingi_I8_long_eef_state_baseline_trainseed${train_seed}_${eval_timestamp}_$$" \
       --checkpoint "$checkpoint" \
       --seed 42 \
@@ -131,6 +143,7 @@ for train_seed in 42 52 62; do
 
     python robo_manip_baselines/bin/Rollout.py \
       DiffusionPolicy MujocoUR5eLiftingi_I9_long \
+      --camera_mode "$camera_mode" \
       --demo_name "MujocoUR5eLiftingi_I9_long_eef_state_baseline_trainseed${train_seed}_${eval_timestamp}_$$" \
       --checkpoint "$checkpoint" \
       --seed 42 \
@@ -144,6 +157,7 @@ for train_seed in 42 52 62; do
 
     python robo_manip_baselines/bin/Rollout.py \
       DiffusionPolicy MujocoUR5eLiftingi_I10_long \
+      --camera_mode "$camera_mode" \
       --demo_name "MujocoUR5eLiftingi_I10_long_eef_state_baseline_trainseed${train_seed}_${eval_timestamp}_$$" \
       --checkpoint "$checkpoint" \
       --seed 42 \

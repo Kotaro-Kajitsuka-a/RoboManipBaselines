@@ -24,8 +24,10 @@ class MujocoEnvBase(EnvDataMixin, MujocoEnv, ABC):
         self,
         xml_file,
         init_qpos,
+        rgb_only_camera=None,
         **kwargs,
     ):
+        self.rgb_only_camera = rgb_only_camera
         MujocoEnv.__init__(
             self,
             model_path=xml_file,
@@ -56,6 +58,8 @@ class MujocoEnvBase(EnvDataMixin, MujocoEnv, ABC):
             camera_name = mujoco.mj_id2name(
                 self.model, mujoco.mjtObj.mjOBJ_CAMERA, camera_id
             )
+            if self.rgb_only_camera is not None and camera_name != self.rgb_only_camera:
+                continue
             camera["name"] = camera_name
             camera["id"] = camera_id
             camera["viewer"] = OffScreenViewer(
@@ -63,6 +67,9 @@ class MujocoEnvBase(EnvDataMixin, MujocoEnv, ABC):
             )
             # Because "/" are not allowed in HDF5 keys, replace "/" with "_" in dictionary keys
             self.cameras[camera_name.replace("/", "_")] = camera
+
+        if self.rgb_only_camera is not None and not self.cameras:
+            raise ValueError(f"Unknown RGB camera: {self.rgb_only_camera}")
 
         # This is required to automatically switch context to free camera in render()
         # https://github.com/Farama-Foundation/Gymnasium/blob/81b87efb9f011e975f3b646bab6b7871c522e15e/gymnasium/envs/mujoco/mujoco_rendering.py#L695-L697
@@ -115,6 +122,8 @@ class MujocoEnvBase(EnvDataMixin, MujocoEnv, ABC):
                 render_mode="rgb_array", camera_id=camera["id"]
             )
             info["rgb_images"][camera_name] = rgb_image
+            if self.rgb_only_camera is not None:
+                continue
             depth_image = camera["viewer"].render(
                 render_mode="depth_array", camera_id=camera["id"]
             )

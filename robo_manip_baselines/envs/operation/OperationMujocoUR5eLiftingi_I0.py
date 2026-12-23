@@ -14,6 +14,12 @@ class OperationMujocoUR5eLiftingi_I0:
     def set_additional_args(self, parser):
         super().set_additional_args(parser)
         parser.add_argument(
+            "--camera_mode",
+            choices=("all", "right_rgb"),
+            default="all",
+            help="Render all RGB and depth views or just the right RGB view.",
+        )
+        parser.add_argument(
             "--allow_out_of_range_world_idx",
             action="store_true",
             help="whether to allow world indexes outside the range assigned to this environment",
@@ -23,6 +29,7 @@ class OperationMujocoUR5eLiftingi_I0:
         self.env = gym.make(
             self.env_id,
             render_mode=render_mode,
+            rgb_only_camera="right" if self.args.camera_mode == "right_rgb" else None,
             allow_out_of_range_world_idx=self.args.allow_out_of_range_world_idx,
         )
 

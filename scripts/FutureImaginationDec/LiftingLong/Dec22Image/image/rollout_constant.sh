@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -eu
 
+# Set LIFTING_CAMERA_MODE=all to render and save every RGB and depth view.
+camera_mode=${LIFTING_CAMERA_MODE:-right_rgb}
+
 source scripts/FutureImaginationDec/LiftingLong/Dec22Image/paths.sh
 
 eval_dir="$results/image_constant"
@@ -13,6 +16,7 @@ for seed in 42 52 62; do
 
   python robo_manip_baselines/bin/Rollout.py \
     DiffusionPolicyOnlinePb MujocoUR5eLiftingi_I0_long \
+    --camera_mode "$camera_mode" \
     --demo_name "MujocoUR5eLiftingi_I0_long_${run_id}_image_constant_trainseed${seed}" \
     --checkpoint "$checkpoint_path" \
     --wp4_checkpoint "$image_wp4/policy_best.ckpt" \
@@ -31,6 +35,7 @@ for seed in 42 52 62; do
 
   python robo_manip_baselines/bin/Rollout.py \
     DiffusionPolicyOnlinePb MujocoUR5eLiftingi_I1_long \
+    --camera_mode "$camera_mode" \
     --demo_name "MujocoUR5eLiftingi_I1_long_${run_id}_image_constant_trainseed${seed}" \
     --checkpoint "$checkpoint_path" \
     --wp4_checkpoint "$image_wp4/policy_best.ckpt" \
@@ -49,6 +54,7 @@ for seed in 42 52 62; do
 
   python robo_manip_baselines/bin/Rollout.py \
     DiffusionPolicyOnlinePb MujocoUR5eLiftingi_I2_long \
+    --camera_mode "$camera_mode" \
     --demo_name "MujocoUR5eLiftingi_I2_long_${run_id}_image_constant_trainseed${seed}" \
     --checkpoint "$checkpoint_path" \
     --wp4_checkpoint "$image_wp4/policy_best.ckpt" \
@@ -67,6 +73,7 @@ for seed in 42 52 62; do
 
   python robo_manip_baselines/bin/Rollout.py \
     DiffusionPolicyOnlinePb MujocoUR5eLiftingi_I3_long \
+    --camera_mode "$camera_mode" \
     --demo_name "MujocoUR5eLiftingi_I3_long_${run_id}_image_constant_trainseed${seed}" \
     --checkpoint "$checkpoint_path" \
     --wp4_checkpoint "$image_wp4/policy_best.ckpt" \
@@ -85,6 +92,7 @@ for seed in 42 52 62; do
 
   python robo_manip_baselines/bin/Rollout.py \
     DiffusionPolicyOnlinePb MujocoUR5eLiftingi_I4_long \
+    --camera_mode "$camera_mode" \
     --demo_name "MujocoUR5eLiftingi_I4_long_${run_id}_image_constant_trainseed${seed}" \
     --checkpoint "$checkpoint_path" \
     --wp4_checkpoint "$image_wp4/policy_best.ckpt" \
@@ -103,6 +111,7 @@ for seed in 42 52 62; do
 
   python robo_manip_baselines/bin/Rollout.py \
     DiffusionPolicyOnlinePb MujocoUR5eLiftingi_I5_long \
+    --camera_mode "$camera_mode" \
     --demo_name "MujocoUR5eLiftingi_I5_long_${run_id}_image_constant_trainseed${seed}" \
     --checkpoint "$checkpoint_path" \
     --wp4_checkpoint "$image_wp4/policy_best.ckpt" \
@@ -121,6 +130,7 @@ for seed in 42 52 62; do
 
   python robo_manip_baselines/bin/Rollout.py \
     DiffusionPolicyOnlinePb MujocoUR5eLiftingi_I6_long \
+    --camera_mode "$camera_mode" \
     --demo_name "MujocoUR5eLiftingi_I6_long_${run_id}_image_constant_trainseed${seed}" \
     --checkpoint "$checkpoint_path" \
     --wp4_checkpoint "$image_wp4/policy_best.ckpt" \
@@ -139,6 +149,7 @@ for seed in 42 52 62; do
 
   python robo_manip_baselines/bin/Rollout.py \
     DiffusionPolicyOnlinePb MujocoUR5eLiftingi_I7_long \
+    --camera_mode "$camera_mode" \
     --demo_name "MujocoUR5eLiftingi_I7_long_${run_id}_image_constant_trainseed${seed}" \
     --checkpoint "$checkpoint_path" \
     --wp4_checkpoint "$image_wp4/policy_best.ckpt" \
@@ -157,6 +168,7 @@ for seed in 42 52 62; do
 
   python robo_manip_baselines/bin/Rollout.py \
     DiffusionPolicyOnlinePb MujocoUR5eLiftingi_I8_long \
+    --camera_mode "$camera_mode" \
     --demo_name "MujocoUR5eLiftingi_I8_long_${run_id}_image_constant_trainseed${seed}" \
     --checkpoint "$checkpoint_path" \
     --wp4_checkpoint "$image_wp4/policy_best.ckpt" \
@@ -175,6 +187,7 @@ for seed in 42 52 62; do
 
   python robo_manip_baselines/bin/Rollout.py \
     DiffusionPolicyOnlinePb MujocoUR5eLiftingi_I9_long \
+    --camera_mode "$camera_mode" \
     --demo_name "MujocoUR5eLiftingi_I9_long_${run_id}_image_constant_trainseed${seed}" \
     --checkpoint "$checkpoint_path" \
     --wp4_checkpoint "$image_wp4/policy_best.ckpt" \
@@ -193,6 +206,7 @@ for seed in 42 52 62; do
 
   python robo_manip_baselines/bin/Rollout.py \
     DiffusionPolicyOnlinePb MujocoUR5eLiftingi_I10_long \
+    --camera_mode "$camera_mode" \
     --demo_name "MujocoUR5eLiftingi_I10_long_${run_id}_image_constant_trainseed${seed}" \
     --checkpoint "$checkpoint_path" \
     --wp4_checkpoint "$image_wp4/policy_best.ckpt" \
