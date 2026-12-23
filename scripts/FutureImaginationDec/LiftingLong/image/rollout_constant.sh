@@ -7,7 +7,9 @@ camera_mode=${LIFTING_CAMERA_MODE:-right_rgb}
 # Run from the repository root after train_constant.sh.
 # The DP trained with object-specific constant PBs uses online PB adaptation during rollout.
 eval_timestamp=$(date +%Y%m%d_%H%M%S)
-eval_dir="robo_manip_baselines/dataset/tests/FutureImaginationDec/LiftingLong/eef_image_constant_${eval_timestamp}_$$"
+# The LR sweep supplies the Adam learning rate and a separate result directory.
+online_pb_lr=${1:-8e-3}
+eval_dir=${2:-"robo_manip_baselines/dataset/tests/FutureImaginationDec/LiftingLong/eef_image_constant_${eval_timestamp}_$$"}
 rmb_dir="$eval_dir/rmb"
 wp4_checkpoint=robo_manip_baselines/checkpoint/WrenchPredictor4/DatasetMujocoUR5eLiftingiLong_right_image_vae_9_joint_pos_no_wrench/policy_best.ckpt
 image_vae_checkpoint=robo_manip_baselines/checkpoint/ImageVAE/DatasetMujocoUR5eLiftingiLong_right_9/final_model
@@ -27,7 +29,7 @@ for train_seed in 42 52 62; do
       --image_vae_checkpoint "$image_vae_checkpoint" \
       --image_vae_camera_name right \
       --initial_object_id 2 \
-      --online_pb_lr 8e-3 \
+      --online_pb_lr "$online_pb_lr" \
       --seed 42 \
       --world_idx_list {70..79} \
       --auto_exit \
@@ -46,7 +48,7 @@ for train_seed in 42 52 62; do
       --image_vae_checkpoint "$image_vae_checkpoint" \
       --image_vae_camera_name right \
       --initial_object_id 2 \
-      --online_pb_lr 8e-3 \
+      --online_pb_lr "$online_pb_lr" \
       --seed 42 \
       --world_idx_list {170..179} \
       --auto_exit \
@@ -65,7 +67,7 @@ for train_seed in 42 52 62; do
       --image_vae_checkpoint "$image_vae_checkpoint" \
       --image_vae_camera_name right \
       --initial_object_id 2 \
-      --online_pb_lr 8e-3 \
+      --online_pb_lr "$online_pb_lr" \
       --seed 42 \
       --world_idx_list {270..279} \
       --auto_exit \
@@ -84,7 +86,7 @@ for train_seed in 42 52 62; do
       --image_vae_checkpoint "$image_vae_checkpoint" \
       --image_vae_camera_name right \
       --initial_object_id 2 \
-      --online_pb_lr 8e-3 \
+      --online_pb_lr "$online_pb_lr" \
       --seed 42 \
       --world_idx_list {370..379} \
       --auto_exit \
@@ -103,7 +105,7 @@ for train_seed in 42 52 62; do
       --image_vae_checkpoint "$image_vae_checkpoint" \
       --image_vae_camera_name right \
       --initial_object_id 2 \
-      --online_pb_lr 8e-3 \
+      --online_pb_lr "$online_pb_lr" \
       --seed 42 \
       --world_idx_list {470..479} \
       --auto_exit \
@@ -122,7 +124,7 @@ for train_seed in 42 52 62; do
       --image_vae_checkpoint "$image_vae_checkpoint" \
       --image_vae_camera_name right \
       --initial_object_id 2 \
-      --online_pb_lr 8e-3 \
+      --online_pb_lr "$online_pb_lr" \
       --seed 42 \
       --world_idx_list {570..579} \
       --auto_exit \
@@ -141,7 +143,7 @@ for train_seed in 42 52 62; do
       --image_vae_checkpoint "$image_vae_checkpoint" \
       --image_vae_camera_name right \
       --initial_object_id 2 \
-      --online_pb_lr 8e-3 \
+      --online_pb_lr "$online_pb_lr" \
       --seed 42 \
       --world_idx_list {670..679} \
       --auto_exit \
@@ -160,7 +162,7 @@ for train_seed in 42 52 62; do
       --image_vae_checkpoint "$image_vae_checkpoint" \
       --image_vae_camera_name right \
       --initial_object_id 2 \
-      --online_pb_lr 8e-3 \
+      --online_pb_lr "$online_pb_lr" \
       --seed 42 \
       --world_idx_list {770..779} \
       --auto_exit \
@@ -179,7 +181,7 @@ for train_seed in 42 52 62; do
       --image_vae_checkpoint "$image_vae_checkpoint" \
       --image_vae_camera_name right \
       --initial_object_id 2 \
-      --online_pb_lr 8e-3 \
+      --online_pb_lr "$online_pb_lr" \
       --seed 42 \
       --world_idx_list {870..879} \
       --auto_exit \
@@ -198,7 +200,7 @@ for train_seed in 42 52 62; do
       --image_vae_checkpoint "$image_vae_checkpoint" \
       --image_vae_camera_name right \
       --initial_object_id 2 \
-      --online_pb_lr 8e-3 \
+      --online_pb_lr "$online_pb_lr" \
       --seed 42 \
       --world_idx_list {970..979} \
       --auto_exit \
@@ -217,7 +219,7 @@ for train_seed in 42 52 62; do
       --image_vae_checkpoint "$image_vae_checkpoint" \
       --image_vae_camera_name right \
       --initial_object_id 2 \
-      --online_pb_lr 8e-3 \
+      --online_pb_lr "$online_pb_lr" \
       --seed 42 \
       --world_idx_list {1070..1079} \
       --auto_exit \
