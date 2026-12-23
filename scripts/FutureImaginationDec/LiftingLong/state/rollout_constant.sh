@@ -28,7 +28,7 @@ for train_seed in 42 52 62; do
       --initial_object_id 2 \
       --online_pb_lr "$online_pb_lr" \
       --seed 42 \
-      --world_idx_list {70..79} \
+      --world_idx_list {70..74} \
       --auto_exit \
       --max_duration 30 \
       --save_rollout \
@@ -45,7 +45,7 @@ for train_seed in 42 52 62; do
       --initial_object_id 2 \
       --online_pb_lr "$online_pb_lr" \
       --seed 42 \
-      --world_idx_list {170..179} \
+      --world_idx_list {170..174} \
       --auto_exit \
       --max_duration 30 \
       --save_rollout \
@@ -62,7 +62,7 @@ for train_seed in 42 52 62; do
       --initial_object_id 2 \
       --online_pb_lr "$online_pb_lr" \
       --seed 42 \
-      --world_idx_list {270..279} \
+      --world_idx_list {270..274} \
       --auto_exit \
       --max_duration 30 \
       --save_rollout \
@@ -79,7 +79,7 @@ for train_seed in 42 52 62; do
       --initial_object_id 2 \
       --online_pb_lr "$online_pb_lr" \
       --seed 42 \
-      --world_idx_list {370..379} \
+      --world_idx_list {370..374} \
       --auto_exit \
       --max_duration 30 \
       --save_rollout \
@@ -96,7 +96,7 @@ for train_seed in 42 52 62; do
       --initial_object_id 2 \
       --online_pb_lr "$online_pb_lr" \
       --seed 42 \
-      --world_idx_list {470..479} \
+      --world_idx_list {470..474} \
       --auto_exit \
       --max_duration 30 \
       --save_rollout \
@@ -113,7 +113,7 @@ for train_seed in 42 52 62; do
       --initial_object_id 2 \
       --online_pb_lr "$online_pb_lr" \
       --seed 42 \
-      --world_idx_list {570..579} \
+      --world_idx_list {570..574} \
       --auto_exit \
       --max_duration 30 \
       --save_rollout \
@@ -130,7 +130,7 @@ for train_seed in 42 52 62; do
       --initial_object_id 2 \
       --online_pb_lr "$online_pb_lr" \
       --seed 42 \
-      --world_idx_list {670..679} \
+      --world_idx_list {670..674} \
       --auto_exit \
       --max_duration 30 \
       --save_rollout \
@@ -147,7 +147,7 @@ for train_seed in 42 52 62; do
       --initial_object_id 2 \
       --online_pb_lr "$online_pb_lr" \
       --seed 42 \
-      --world_idx_list {770..779} \
+      --world_idx_list {770..774} \
       --auto_exit \
       --max_duration 30 \
       --save_rollout \
@@ -164,7 +164,7 @@ for train_seed in 42 52 62; do
       --initial_object_id 2 \
       --online_pb_lr "$online_pb_lr" \
       --seed 42 \
-      --world_idx_list {870..879} \
+      --world_idx_list {870..874} \
       --auto_exit \
       --max_duration 30 \
       --save_rollout \
@@ -181,7 +181,7 @@ for train_seed in 42 52 62; do
       --initial_object_id 2 \
       --online_pb_lr "$online_pb_lr" \
       --seed 42 \
-      --world_idx_list {970..979} \
+      --world_idx_list {970..974} \
       --auto_exit \
       --max_duration 30 \
       --save_rollout \
@@ -198,7 +198,7 @@ for train_seed in 42 52 62; do
       --initial_object_id 2 \
       --online_pb_lr "$online_pb_lr" \
       --seed 42 \
-      --world_idx_list {1070..1079} \
+      --world_idx_list {1070..1074} \
       --auto_exit \
       --max_duration 30 \
       --save_rollout \
@@ -224,4 +224,4 @@ if [ "$status" -ne 0 ]; then exit 1; fi
 python robo_manip_baselines/misc/futureimagination/AnalyzeLiftingLongSuccess.py \
   "$rmb_dir" \
   --output_dir "$eval_dir" \
-  --expected_episode_count 330
+  --expected_episode_count 165
