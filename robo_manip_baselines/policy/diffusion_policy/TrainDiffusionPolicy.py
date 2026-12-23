@@ -38,6 +38,11 @@ class TrainDiffusionPolicy(TrainBase):
                 f"[{self.__class__.__name__}] The transformer backbone and ddim scheduler cannot be used simultaneously."
             )
 
+        if self.args.box_appearance_aug and self.args.camera_names != ["front"]:
+            raise ValueError(
+                f"[{self.__class__.__name__}] --box_appearance_aug supports only '--camera_names front'."
+            )
+
         if self.args.horizon is None:
             if self.args.backbone == "cnn":
                 self.args.horizon = 16
@@ -109,6 +114,12 @@ class TrainDiffusionPolicy(TrainBase):
             help="Image size (width, height) to be cropped after resize. In the case of multiple image inputs, it is assumed that all images share the same size.",
         )
 
+        parser.add_argument(
+            "--box_appearance_aug",
+            action="store_true",
+            help="randomize appearance of the box and the rest of front images during training (requires front_box_mask.npz in each .rmb)",
+        )
+
     def setup_model_meta_info(self):
         super().setup_model_meta_info()
 
@@ -118,6 +129,10 @@ class TrainDiffusionPolicy(TrainBase):
         self.model_meta_info["data"]["horizon"] = self.args.horizon
         self.model_meta_info["data"]["n_obs_steps"] = self.args.n_obs_steps
         self.model_meta_info["data"]["n_action_steps"] = self.args.n_action_steps
+
+        self.model_meta_info["image"]["box_appearance_aug"] = (
+            self.args.box_appearance_aug
+        )
 
         self.model_meta_info["policy"]["use_ema"] = self.args.use_ema
         self.model_meta_info["policy"]["backbone"] = self.args.backbone

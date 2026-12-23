@@ -9,12 +9,25 @@ from robo_manip_baselines.common import (
     get_skipped_data_seq,
 )
 
+from .BoxAppearanceAug import augment_box_appearance, get_textures, load_box_masks
+
 
 class DiffusionPolicyDataset(DatasetBase, DpStyleDatasetMixin):
     """Dataset to train diffusion policy."""
 
     def setup_variables(self):
         self.setup_dp_style_chunk()
+
+        if self.model_meta_info["image"]["box_appearance_aug"]:
+            get_textures()  # DataLoaderのworkerを作る前に用意して共有する
+            self.box_masks_list = [
+                load_box_masks(
+                    filename,
+                    self.model_meta_info["data"]["skip"],
+                    self.model_meta_info["data"]["image_size"],
+                )
+                for filename in self.filenames
+            ]
 
     def __len__(self):
         return len(self.chunk_info_list)
@@ -69,6 +82,15 @@ class DiffusionPolicyDataset(DatasetBase, DpStyleDatasetMixin):
         if (current_w, current_h) != (target_w, target_h):
             raise ValueError(
                 f"[{self.__class__.__name__}] Image size mismatch: ({current_w}, {current_h}) != ({target_w}, {target_h})"
+            )
+
+        # Randomize appearance of the frames observed by the policy
+        if self.model_meta_info["image"]["box_appearance_aug"]:
+            n_obs_steps = self.model_meta_info["data"]["n_obs_steps"]
+            masks = self.box_masks_list[episode_idx][time_idxes[:n_obs_steps]]
+            rng = np.random.default_rng(torch.randint(2**63 - 1, (1,)).item())
+            images[0, :n_obs_steps] = augment_box_appearance(
+                images[0, :n_obs_steps], masks, rng
             )
 
         # Pre-convert data
