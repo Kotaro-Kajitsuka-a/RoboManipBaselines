@@ -25,8 +25,8 @@ def rank_key(row):
 
 def summarize(model, results):
     ranked = sorted(results, key=lambda lr: rank_key(results[lr]))
-    best = results[ranked[0]]
-    winners = [lr for lr in ranked if rank_key(results[lr]) == rank_key(best)]
+    best_hold = results[ranked[0]]
+    best_final = max(row["success_rate"] for row in results.values())
     lines = [
         f"{model.title()} WP4",
         "       Adam LR     3s hold     Rate   Median time    Final",
@@ -40,12 +40,16 @@ def summarize(model, results):
             f"{lr:>14} {count:>11} {row['hold_success_rate']:>8.2%}"
             f" {time:>13} {row['success_rate']:>8.2%}"
         )
-    if best["hold_success_count"]:
-        lines.append(
-            f"Best Adam LR: {', '.join(winners)} ({best['hold_success_rate']:.2%} held)"
-        )
-    else:
-        lines.append("Best Adam LR: undetermined (no successful holds)")
+    hold_winners = [lr for lr in ranked if rank_key(results[lr]) == rank_key(best_hold)]
+    final_winners = [
+        lr for lr, row in results.items() if row["success_rate"] == best_final
+    ]
+    for label, rate, winners in (
+        ("3s Hold SR", best_hold["hold_success_rate"], hold_winners),
+        ("Final SR", best_final, final_winners),
+    ):
+        choice = ", ".join(winners) if rate else "undetermined"
+        lines.append(f"Best Adam LR ({label}): {choice} ({rate:.2%})")
     return "\n".join(lines)
 
 
