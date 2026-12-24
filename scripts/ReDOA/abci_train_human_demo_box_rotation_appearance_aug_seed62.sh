@@ -15,7 +15,7 @@ set -e
 
 # Train Diffusion Policy on front images from human demonstrations and joint positions.
 # The appearance of the images is randomized online using box masks.
-dataset_dir=robo_manip_baselines/dataset/HumanDemoBoxRotation/
+dataset_dir=robo_manip_baselines/dataset/HumanDemoBoxRotation_with_mask/HumanDemoBoxRotation/
 checkpoint_dir=robo_manip_baselines/checkpoint/DiffusionPolicy/HumanDemoBoxRotation_front_joint_appearance_aug_seed62/
 
 python robo_manip_baselines/bin/Train.py DiffusionPolicy \
