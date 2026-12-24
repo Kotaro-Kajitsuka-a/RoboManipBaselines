@@ -19,11 +19,12 @@ from EvalBoxRotationTPR import (
     calculate_metrics,
     print_summary,
 )
-from ultralytics import YOLO
 
 
-def save_video(video, t, points, poses, scores, result):
-    out = video.with_name("front_rgb_image_estimation_result.rmb.mp4")
+def save_video(video, t, points, angles, scores, result):
+    edge = scores is None
+    method = "edge_" if edge else ""
+    out = video.with_name(f"front_rgb_image_{method}estimation_result.rmb.mp4")
     tmp = out.with_suffix(".part.mp4")
     cap = cv2.VideoCapture(str(video))
     fps = cap.get(cv2.CAP_PROP_FPS)
@@ -56,14 +57,23 @@ def save_video(video, t, points, poses, scores, result):
     ]
     try:
         with subprocess.Popen(cmd, stdin=subprocess.PIPE) as writer:
-            for i, (q, angle) in enumerate(zip(points, poses[:, 3])):
+            for i, (q, angle) in enumerate(zip(points, angles)):
                 ok, frame = cap.read()
                 if not ok:
                     raise OSError(f"Cannot read {video} frame {i}")
                 valid = np.isfinite(angle)
                 inside = SUCCESS_MIN_DEGREE <= angle <= SUCCESS_MAX_DEGREE
                 color = (137, 238, 75) if inside else (0, 191, 255)
-                if valid:
+                if edge:
+                    for line in q:
+                        cv2.line(
+                            frame,
+                            *np.rint(line).astype(int),
+                            (255, 233, 30),
+                            2,
+                            cv2.LINE_AA,
+                        )
+                elif valid:
                     xy = np.rint(q).astype(np.int32)
                     cv2.polylines(frame, [xy], True, color, 2, cv2.LINE_AA)
                     for p in xy:
@@ -87,7 +97,8 @@ def save_video(video, t, points, poses, scores, result):
                     2,
                     cv2.LINE_AA,
                 )
-                detail = f"FRONT    {t[i]:.2f} s    frame {i + 1}/{len(t)}    confidence {scores[i]:.2f}"
+                info = f"edges {len(q)}" if edge else f"confidence {scores[i]:.2f}"
+                detail = f"FRONT    {t[i]:.2f} s    frame {i + 1}/{len(t)}    {info}"
                 cv2.putText(
                     frame,
                     detail,
@@ -152,6 +163,8 @@ def main():
         human = Path("../RoboManipBaselines") / human
     datasets = args.datasets or [CLEAN, human]
     cv2.setNumThreads(1)
+    from ultralytics import YOLO
+
     model = YOLO(str(WEIGHTS))
     rows, summary = [], []
     for dataset in datasets:
@@ -179,7 +192,7 @@ def main():
                 result = score(t - t[0], poses[:, 3])
             except ValueError as exc:
                 raise ValueError(f"{video}: {exc}") from exc
-            save_video(video, t - t[0], points, poses, scores, result)
+            save_video(video, t - t[0], points, poses[:, 3], scores, result)
             group.append(result)
             row = dict(
                 dataset=dataset.name,

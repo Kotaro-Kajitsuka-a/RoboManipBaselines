@@ -1,0 +1,182 @@
+"""Score front-camera box rotation from detected edges using only OpenCV."""
+
+import argparse
+import base64
+import csv
+from html import escape
+from pathlib import Path
+
+import cv2
+import h5py
+import numpy as np
+from BoxTopPose import BASE, K
+from BoxTPR import (
+    CLEAN,
+    FRONT,
+    T_MAX_SECONDS,
+    print_summary,
+    save_video,
+    score,
+    summarize,
+)
+
+RAYS = BASE[:3, :3] @ np.linalg.inv(K)
+OUT = Path("outputs_to_user")
+
+
+def plane(points):
+    """Horizontal plane coordinates up to translation and common scale."""
+    rays = np.c_[points, np.ones(len(points))] @ RAYS.T
+    return rays[:, [1, 0]] / rays[:, 2:]
+
+
+def estimate(frame):
+    if frame.shape[:2] != (480, 640):
+        raise ValueError("Expected 640x480 front RGB")
+    hsv = cv2.cvtColor(frame, cv2.COLOR_BGR2HSV)
+    mask = cv2.inRange(hsv, (7, 63, 126), (30, 205, 255))
+    mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, np.ones((7, 7), np.uint8))
+    contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    if not contours:
+        return None, []
+    top = max(contours, key=cv2.contourArea)
+    # Identify the long axis before combining perpendicular edges. This keeps
+    # an unrotated box near 0 degrees, not 90 degrees.
+    _, (w, h), angle = cv2.minAreaRect(plane(top.reshape(-1, 2)).astype(np.float32))
+    coarse = (angle + (90 if h > w else 0) + 45) % 180 - 45
+    region = cv2.drawContours(np.zeros_like(mask), [top], -1, 255, -1)
+    lines = cv2.createLineSegmentDetector().detect(region)[0]
+    if lines is None:
+        return None, []
+    edges, angles = [], []
+    for line in lines.reshape(-1, 2, 2):
+        if np.linalg.norm(line[1] - line[0]) < 65:
+            continue
+        dx, dy = np.diff(plane(line), axis=0)[0]
+        delta = (np.degrees(np.arctan2(dy, dx)) - coarse + 45) % 90 - 45
+        if abs(delta) < 10:
+            edges.append(line)
+            angles.append(coarse + delta)
+    return (float(np.median(angles)) if len(edges) >= 2 else None), edges
+
+
+def evaluate(video):
+    with h5py.File(video.parent / "main.rmb.hdf5") as f:
+        t = np.asarray(f["time"], dtype=float).ravel()
+    if len(t) < 2 or not np.all(np.diff(t) > 0):
+        raise ValueError(f"Invalid timestamps: {video}")
+    t -= t[0]
+    end = min(t[-1], T_MAX_SECONDS)
+    j = int(np.searchsorted(t, end))
+    angles = np.full(len(t), np.nan)
+    lines = []
+    cap = cv2.VideoCapture(str(video))
+    try:
+        for i in range(len(t)):
+            ok, frame = cap.read()
+            if not ok:
+                raise ValueError(f"Missing frame {i}: {video}")
+            angles[i], edges = estimate(frame)
+            lines.append(edges)
+            if i == j:
+                decision = frame
+        if cap.read()[0]:
+            raise ValueError(f"Extra frames: {video}")
+    finally:
+        cap.release()
+    if t[j] != end and abs(angles[j] - angles[j - 1]) > 90:
+        raise ValueError(f"Ambiguous angle at decision time: {video}")
+    try:
+        result = score(t, angles)
+    except ValueError as exc:
+        raise ValueError(f"{video}: {exc}") from exc
+    save_video(video, t, lines, angles, None, result)
+    for line in lines[j]:
+        cv2.line(decision, *np.rint(line).astype(int), (255, 233, 30), 2, cv2.LINE_AA)
+    return dict(**result, edges=len(lines[j])), decision
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("datasets", nargs="*", type=Path)
+    args = parser.parse_args()
+    human = CLEAN.parent / "HumanDemoBoxRotation"
+    if not human.exists():
+        human = Path("../RoboManipBaselines") / human
+    datasets = args.datasets or [CLEAN, human]
+    cv2.setNumThreads(1)
+    OUT.mkdir(exist_ok=True)
+    previous = OUT / "box_tpr_episodes.csv"
+    yolo = {}
+    if previous.exists():
+        with previous.open() as f:
+            yolo = {(r["dataset"], r["episode"]): r for r in csv.DictReader(f)}
+    rows, cards, summaries, stats_rows = [], [], [], []
+    for root in datasets:
+        group = []
+        for i, video in enumerate(sorted(root.rglob(FRONT))):
+            result, frame = evaluate(video)
+            episode = str(video.parent.relative_to(root))
+            ref = yolo.get((root.name, episode), {})
+            group.append(result)
+            rows.append(
+                dict(
+                    dataset=root.name,
+                    episode=episode,
+                    **result,
+                    yolo_deg=ref.get("final_deg"),
+                    marker_deg=ref.get("marker_deg"),
+                )
+            )
+            if result["success"] and ref.get("success", "1") == "1":
+                continue
+            name = (
+                "H"
+                if root.name == human.name
+                else "RL"
+                if root.name == CLEAN.name
+                else escape(root.name) + " "
+            )
+            caption = f"{name}{i:02}　境界線 {result['final_deg']:.2f}°"
+            if ref:
+                caption += f"　YOLO {float(ref['final_deg']):.2f}°"
+                if ref["marker_deg"]:
+                    caption += f"　ArUco {float(ref['marker_deg']):.2f}°"
+            img = base64.b64encode(cv2.imencode(".jpg", frame)[1]).decode()
+            status = "範囲内" if result["success"] else "範囲外"
+            cards.append(
+                f'<article><b>{caption}</b>　{status}<img src="data:image/jpeg;base64,{img}"><small>{escape(episode)}</small></article>'
+            )
+        if not group:
+            raise FileNotFoundError(root)
+        stats = summarize(root.name, group)
+        stats_rows.append(stats)
+        print_summary(root.name, stats)
+        summaries.append(
+            f"{escape(root.name)}　{stats['success_count']}/{len(group)}　ATR {stats['atr']:.2f} 秒　TPR {stats['tpr']:.5f}"
+        )
+    for filename, records in (
+        ("box_edges.csv", rows),
+        ("box_edges_summary.csv", stats_rows),
+    ):
+        with (OUT / filename).open("w", newline="") as f:
+            writer = csv.DictWriter(f, fieldnames=records[0].keys())
+            writer.writeheader()
+            writer.writerows(records)
+    page = """<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>境界線による終了判定</title><style>body{max-width:1160px;margin:auto;padding:24px;background:#f4f6f4;color:#163732;font:15px/1.8 system-ui}
+    main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,480px),1fr));gap:14px}article{padding:16px;background:white;border-radius:12px}
+    img{display:block;width:100%;margin:8px 0}small{overflow-wrap:anywhere;color:#516863}</style><h1>箱の境界線から終了角を測る</h1>
+    <p>水色は自動検出した辺。境界線またはYOLOで85〜95°の範囲外だった試行のみ表示。人手デモには角度の真値がなく、上塗り画像の生成にはマーカーを使用している。</p>"""
+    (OUT / "box_edges.html").write_text(
+        page
+        + "<p>"
+        + "<br>".join(summaries)
+        + "</p><main>"
+        + "".join(cards)
+        + "</main></html>"
+    )
+
+
+if __name__ == "__main__":
+    main()

@@ -15,6 +15,17 @@ uv run --no-sync python robo_manip_baselines/misc/arucoboard/BoxTPR.py
 - EvalBoxRotationTPR.py に合わせ、開始から30秒または記録終了の早い方で85〜95°なら成功。ATRは成功試行での記録終了までの平均秒数。TPRは成功時に判定時刻の逆数、失敗時に−1/30を全試行で平均する。時刻は先頭を0秒としたRMBの実測値を使う。
 - 補助指標 mean_stable_s は、成功試行で判定時刻まで連続して85〜95°に入っていた最後の区間の開始時刻の平均。ATRやTPRには使わない。
 
+## Edge版（OpenCV・CPU）
+
+```bash
+uv run --no-sync python robo_manip_baselines/misc/arucoboard/BoxEdgeTPR.py robo_manip_baselines/dataset/BoxRotationTop_board_removed
+```
+
+評価先の指定・省略と判定条件はYOLO版と同じ。箱の色で領域を抽出し、輪郭の直線から角度を求める。判定時に辺が2本以上見つからない場合は該当する動画名を示して停止する。
+
+- 各動画と同じ場所に水色の検出線付き `front_rgb_image_edge_estimation_result.rmb.mp4` を保存する。
+- `outputs_to_user/box_edges_summary.csv` に集計、`box_edges.csv` に試行別の結果、`box_edges.html` に失敗例を保存する。同じデータセット名・試行パスのYOLO集計が残っている場合は、その結果も比較に使い、どちらかが失敗と判定した試行を表示する。
+
 ## 個別処理と再学習の環境
 
 リポジトリ直下から実行。学習済み重みは `runs/box_top_pose/fit/weights/best.pt`。2026-12-24 に RTX 3050 Laptop 4 GB、PyTorch 2.12.1+cu130、Ultralytics 8.4.254 で実行した。ローカルの .venv に不足する依存は runs 内に分離した。このPCでは追加依存を導入済み。別のPCでは下記の uv pip install で追加依存を導入する。
