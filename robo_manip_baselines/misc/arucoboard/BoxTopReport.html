@@ -1,0 +1,87 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>箱の回転判定 ｜ Front RGB</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f5f0;color:#172e2e;font:15px/1.7 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1130px;margin:auto;padding:38px 24px}h1,h2,p{margin:0 0 12px}h1{font-size:clamp(26px,4vw,40px);letter-spacing:-.04em}
+h2{font-size:20px}small,.note{color:#546969;font-size:13px}header{color:#12655b;font:bold 12px monospace;letter-spacing:2px}
+.cards,.photos{display:grid;gap:12px;grid-template-columns:repeat(3,1fr);margin:18px 0}
+article,section{padding:20px;border:1px solid #d6dfda;background:white;border-radius:14px}article:first-child{background:#143834;color:white}
+article b{display:block;font-size:33px;line-height:1.5}article:first-child small{color:#b5dfd4}section{margin:16px 0}
+button,select{border:1px solid #c1d4ce;font:inherit;padding:7px 13px;border-radius:8px;background:white;color:inherit;cursor:pointer}
+.active{color:white;background:#14685b}nav{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:18px 0}select{margin-left:auto}
+figure{margin:0}img{width:100%;border-radius:8px;display:block}figcaption{font-size:13px;margin-top:5px}
+svg{width:100%;display:block}table{width:100%;white-space:nowrap;border-collapse:collapse;text-align:right}
+th,td{padding:8px;border-bottom:1px solid #e1e8e4}th{font-size:13px;color:#47615e}td:first-child,th:first-child{text-align:left}
+tr[data-id]{cursor:pointer}tr[data-id]:hover,.selected{background:#e7f4ef}.bad{color:#b44423;font-weight:700}
+code{overflow-wrap:anywhere}#file{overflow-wrap:anywhere}.tag{font:bold 13px monospace;color:#12655b}
+@media(max-width:690px){.cards,.photos{grid-template-columns:1fr}main{padding:18px 10px}section{padding:12px}article b{font-size:25px}select{margin:0}svg{min-width:570px}}
+</style>
+<main><header>ReDOA　 /　 FRONT RGB　 /　 YOLO26n-POSE</header>
+<h1>箱の回転を、終了角で判定する</h1>
+<p>上塗りした映像だけで学習し、未学習の9本でマーカーと比較。マーカーを貼っていない人手デモ45本にも、同じ重みをそのまま適用した。</p>
+<div class="cards" id="cards"></div>
+<section><h2>終了判定で確認したい場面</h2>
+<p id="verdict"></p>
+<div id="examples" style="display:flex;gap:8px;flex-wrap:wrap"></div>
+</section>
+<section><h2>映像と角度の推移</h2>
+<nav><button id="paint">上塗り・テスト 9本</button><button id="demo">人手デモ 45本</button><select id="pick" aria-label="動画を選択"></select></nav>
+<p id="summary"></p><div class="photos" id="photos"></div>
+<div class="note" id="legend"></div><div style="overflow:auto"><svg id="plot" viewBox="0 0 960 200"></svg></div>
+<small id="file"></small></section>
+<section><h2 id="heading"></h2><p id="description"></p><div style="overflow:auto"><table><thead id="head"></thead><tbody id="list"></tbody></table></div></section>
+<section><h2>判定方法と限界</h2>
+<p>最後のフレームで 85° ≤ 角度 ≤ 95° を成功とする。今回の全動画は30秒未満。未検出は欠測として扱い、前の角度で補わない。閾値付近では小さなずれでも判定が変わる。</p>
+<p>上塗り前の同一フレームから ArUco の格子を再検出し、外れ値を除いた5個分以上のマーカー点でボード四隅を算出。45本を動画単位で学習32本・検証4本・テスト9本に分割した。学習は8フレームごとと最終フレームの1,060枚。テスト中に教師が得られなかった3枚は誤差集計から除外した。</p>
+<p>推定入力は front RGB のみ。黄緑の枠は上面内の仮想ボードで、箱の外周より少し小さい。四隅を OpenCV solvePnP で姿勢に変換し、base_center_T_top.calib の基準で上面の向きを算出。無地の長方形の180°対称性に合わせて −45° 以上135° 未満に正規化した。開始約0°から目標約90°への課題専用で、逆回転や半回転違いは区別できない。</p>
+<p>人手デモは姿勢の正解ラベルなし。既存マスクの最終サンプルで最大輪郭を平面に投影し、最小外接長方形の長辺を参考にした。側面や遮蔽が含まれるため、この比較は正解率ではない。マスクは学習にも推定にも使用していない。</p>
+<small>RTX 3050 Laptop 4 GB · 320 px · Batch 12 · 30 epochs · Seed 42 · front 314422070401 · 判定範囲は EvalBoxRotationTPR.py に準拠</small></section>
+</main>
+<script>
+const rows=__DATA__,s=__STATS__,el=id=>document.getElementById(id),fmt=v=>v==null?'欠測':v.toFixed(2)+'°'
+const group=t=>rows.filter(r=>r.test===t)
+el('cards').innerHTML=[
+['終了判定の一致',s.hit+' / 9 本','マーカー基準・未学習の動画'],
+['角度の平均絶対誤差',fmt(s.mae),'上塗り '+s.n+' 枚 ｜ 95百分位 '+fmt(s.p95)],
+['人手デモとマスクの角度差',fmt(s.med),'最終マスク時点の絶対差の中央値']
+].map(([a,b,c])=>'<article>'+a+'<b>'+b+'</b><small>'+c+'</small></article>').join('')
+const tests=group(true), humans=group(false)
+const falsePositive=tests.filter(r=>r.end==='成功'&&r.target==='範囲外')
+const missed=tests.filter(r=>r.target==='成功'&&r.end==='範囲外')
+const inspect=humans.filter(r=>r.error>3)
+el('verdict').textContent='マーカー基準で成功した'+tests.filter(r=>r.target==='成功').length+'本のうち見逃しは'+missed.length+'本。範囲外の'+tests.filter(r=>r.target==='範囲外').length+'本のうち'+falsePositive.length+'本を成功と判定した。人手デモでは'+inspect.length+'本で最終マスクとの角度差が3°を超えた。閾値付近や箱が画面端に寄る場面は映像も確認したい。'
+for(const r of [...falsePositive,...missed,...inspect]){
+ const b=document.createElement('button')
+ b.textContent=r.id+'　'+(r.test?'判定不一致':'マスクとの差 '+fmt(r.error))
+ b.onclick=()=>{choose(r.test,r.id);el('paint').scrollIntoView({block:'start'})}
+ el('examples').append(b)
+}
+function choose(t,id){
+ const data=group(t)
+ el('paint').className=t?'active':'';el('demo').className=t?'':'active'
+ el('pick').innerHTML=data.map(r=>'<option>'+r.id+'</option>').join('')
+ el('heading').textContent=t?'終了時のマーカーと予測の比較':'人手デモへの適用結果'
+ el('description').textContent=(t?'推定できたフレーム '+s.test+'。四隅の平均位置の誤差は平均 '+s.px+' px。':'推定できたフレーム '+s.human+'。参考値との比較は最終マスクと同じフレームで行う。')+' 行を選ぶと上の映像が切り替わる。'
+ el('head').innerHTML='<tr>'+['動画','最終推定','予測判定',t?'教師角':'マスク角',t?'教師判定':'同時点の推定','絶対差'].map(x=>'<th>'+x+'</th>').join('')+'</tr>'
+ el('list').innerHTML=data.map(r=>'<tr data-id="'+r.id+'" class="'+((t?r.end!==r.target:r.error>3)?'bad':'')+'">'+[r.id,fmt(r.est.at(-1)),r.end,fmt(r.ref[r.j]),t?r.target:fmt(r.est[r.j]),fmt(r.error)].map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')
+ document.querySelectorAll('tr[data-id]').forEach(tr=>tr.onclick=()=>{show(tr.dataset.id);el('paint').scrollIntoView({block:'start'})})
+ show(id||data[0].id)
+}
+function show(id){
+ const r=rows.find(x=>x.id===id), t=r.test, last=r.est.at(-1)
+ el('pick').value=id
+ document.querySelectorAll('tr[data-id]').forEach(tr=>tr.classList.toggle('selected',tr.dataset.id===id))
+ el('file').textContent=r.path
+ el('summary').innerHTML='<span class="tag">'+id+'</span>　最終角 <b>'+fmt(last)+'</b>　'+r.end+'　｜　'+(t?'マーカー ':'マスク参考 ')+fmt(r.ref[r.j])+'　'+(t?r.target:'（判定の真値なし）')
+ el('photos').innerHTML=r.photos.map(([j,img],k)=>'<figure><img alt="frame '+j+'" src="data:image/jpeg;base64,'+img+'"><figcaption>'+['開始',t?'角度誤差が最大':'中間','終了'][k]+' · '+r.seconds[j].toFixed(2)+' s · '+fmt(r.est[j])+'</figcaption></figure>').join('')
+ el('legend').innerHTML='<b style="color:#108059">黄緑枠・緑線　YOLO</b>　<b style="color:#206cbe">'+(t?'青枠・青破線　マーカー':'青点　マスク参考')+'</b>　淡緑帯　85〜95°'
+ const x=j=>48+891*r.seconds[j]/r.seconds.at(-1),y=a=>143-a*1.04
+ function line(v,color,dash){
+ let d='',move=true;v.forEach((a,j)=>{if(a==null){move=true;return}d+=(move?'M':'L')+x(j)+' '+y(a);move=false})
+ return '<path fill="none" stroke="'+color+'" stroke-width="2.5" stroke-dasharray="'+dash+'" d="'+d+'"/>'
+ }
+ el('plot').innerHTML='<rect x="48" width="891" y="'+y(95)+'" height="10.4" fill="#c5f0d8"/>'+[0,45,90].map(a=>'<path stroke="#cfdad9" d="M48 '+y(a)+'h891"/><text x="10" y="'+(y(a)+5)+'">'+a+'°</text>').join('')+line(r.est,'#12835f','none')+(t?line(r.ref,'#287bd0','5 4'):'<circle fill="#287bd0" r="5" cx="'+x(r.j)+'" cy="'+y(r.ref[r.j])+'"/>')+'<text x="48" y="190">0 s</text><text x="939" y="190" text-anchor="end">'+r.seconds.at(-1)+' s</text>'
+}
+el('pick').onchange=e=>show(e.target.value);el('paint').onclick=()=>choose(true);el('demo').onclick=()=>choose(false)
+choose(true,group(true).find(r=>r.end!==r.target)?.id)
+</script></html>

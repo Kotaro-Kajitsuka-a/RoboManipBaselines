@@ -1,0 +1,59 @@
+# BoxRotationTop の front 動画から終了角を判定する
+
+## 全動画の推定と集計
+
+このPCではリポジトリ直下から次の1行。環境変数の設定は不要。GPU利用札を取得して名前付き tmux 内で実行する。
+
+```bash
+uv run --no-sync python robo_manip_baselines/misc/arucoboard/BoxTPR.py
+```
+
+引数なしで BoxRotationTop_board_removed と HumanDemoBoxRotation を順に処理する。後者はこの作業ツリーになければ隣の RoboManipBaselines から読む。対象を指定する場合は末尾にデータセットのディレクトリを1つ以上並べる。各エピソードの front_rgb_image.rmb.mp4 と main.rmb.hdf5 の time が必要。
+
+- 各動画と同じ場所に `front_rgb_image_estimation_result.rmb.mp4` を出力。元のFPS・解像度で四隅、向き、角度、RMB時刻、判定を表示する。再実行時には結果動画と集計CSVを更新する。
+- `outputs_to_user/box_tpr_summary.csv` が集計、`outputs_to_user/box_tpr_episodes.csv` が各試行の内訳。BoxRotationTop の教師がある場合はマーカー基準と未学習分も集計する。
+- EvalBoxRotationTPR.py に合わせ、開始から30秒または記録終了の早い方で85〜95°なら成功。ATRは成功試行での記録終了までの平均秒数。TPRは成功時に判定時刻の逆数、失敗時に−1/30を全試行で平均する。時刻は先頭を0秒としたRMBの実測値を使う。
+- 補助指標 mean_stable_s は、成功試行で判定時刻まで連続して85〜95°に入っていた最後の区間の開始時刻の平均。ATRやTPRには使わない。
+
+## 個別処理と再学習の環境
+
+リポジトリ直下から実行。学習済み重みは `runs/box_top_pose/fit/weights/best.pt`。2026-12-24 に RTX 3050 Laptop 4 GB、PyTorch 2.12.1+cu130、Ultralytics 8.4.254 で実行した。ローカルの .venv に不足する依存は runs 内に分離した。このPCでは追加依存を導入済み。別のPCでは下記の uv pip install で追加依存を導入する。
+
+```bash
+work="$PWD/runs/box_top_pose"
+scripts=robo_manip_baselines/misc/arucoboard
+```
+
+## 1本の推定
+
+GPU利用札を取得してから実行する。引数は 640×480 の front RGB 動画と、出力するCSV。元データには書き込まない。
+
+```bash
+uv run --no-sync python "$scripts/BoxTopPose.py" predict "$video" "$work/pose.csv"
+```
+
+箱中心は base 座標系のメートル。既存の EstimateBoxPose.py の solvePnP と箱厚 0.114 m、CreateBoxPoseEvalHdf5.py と同じ base_center_T_top.calib、front 314422070401 の内部パラメータを使う。角度は従来の box_z_degree を180°周期で [−45°, 135°) に正規化した値。0°付近から90°を目指す前提。逆向きや複数回転の成否は判別できない。未検出時は NaN。単体推定は最終フレームで85〜95°を成功とする。30秒以上の長い記録で EvalBoxRotationTPR.py の30秒打ち切りを再現する場合は、別途RMB時刻との照合が必要。実機の制御用には未検証。
+
+## 再学習とレポートの再生成
+
+初回のみ以下を実行。既存の fit は誤って上書きしないように、再学習前に別の場所に保管する。
+
+```bash
+mkdir -p "$work"
+uv pip install --target "$work/deps" --no-deps ultralytics==8.4.254 ultralytics-thop==2.2.6 polars==2.2.0 polars-runtime-32==2.2.0 requests charset-normalizer idna urllib3 certifi
+curl -fLsS -o "$work/yolo26n-pose.pt" https://github.com/ultralytics/assets/releases/download/v8.4.0/yolo26n-pose.pt
+echo "eb3bb8268828aeaf515cec23a4bfafd793944a86fe9af94ba7823609c14522a9  $work/yolo26n-pose.pt" | sha256sum -c -
+```
+
+長時間の学習・推論は上記の環境を設定した名前付き tmux から実行し、GPU札を実プロセスに紐づける。
+
+```bash
+uv run --no-sync python "$scripts/BoxTopPose.py" prepare
+uv run --no-sync python -u "$scripts/BoxTopPose.py" train > "$work/box_yolo.log" 2>&1
+human=../RoboManipBaselines/robo_manip_baselines/dataset/HumanDemoBoxRotation
+uv run --no-sync python -u "$scripts/ReportBoxTop.py" "$human" > "$work/box_eval.log" 2>&1
+```
+
+ReportBoxTop.py の引数を省略すると保存済みの推定結果からレポートだけを再生成する。
+
+episodes.csv は分割と元ファイルの対応。teacher_XX.npy は全フレームのボード四隅 (T,4,2) を元の画素座標で保存し、ラベルが信頼できない箇所は NaN。images と labels は実際に学習・検証に使った分。人手デモの front_box_mask.npz は最終サンプルの比較専用。出力は outputs_to_user/box_top_pose.html と box_top_pose.csv。
