@@ -179,7 +179,7 @@ python ./robo_manip_baselines/bin/Rollout.py Act RealXarm7DualDemo \
   --wait_before_start --skip_draw 50000 --save_rollout --world_idx_repeat_count 10
 
 
-python ./robo_manip_baselines/bin/Rollout.py DiffusionPolicy RealXarm7DualDemo \
+python ./robo_manip_baselines/bin/Rollout.py DiffusionPolicy RealXarm7DualFixedGripperDemo \
   --config ./robo_manip_baselines/envs/configs/RealXarm7DualDemoEnv_Rollout.yaml \
   --checkpoint robo_manip_baselines/checkpoint/DiffusionPolicy/45epis_birdseye_human_DiffusionPolicy_20260209_092453/policy_last.ckpt \
   --wait_before_start --skip_draw 50000 --save_rollout --world_idx_repeat_count 10

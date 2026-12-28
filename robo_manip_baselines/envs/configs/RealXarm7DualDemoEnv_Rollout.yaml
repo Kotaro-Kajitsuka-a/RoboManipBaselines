@@ -2,9 +2,9 @@ robot_ip_left: "192.168.1.244" # left arm from workspace side
 robot_ip_right: "192.168.1.211" # right arm from workspace side
 
 camera_ids:
-  oblique: "314422070401"
+  front: "314422070401"
   #left_hand: "332522077926"
-  front: "332522070075"
+  oblique: "243222070865"
   #top: "310522071235"
 
 
