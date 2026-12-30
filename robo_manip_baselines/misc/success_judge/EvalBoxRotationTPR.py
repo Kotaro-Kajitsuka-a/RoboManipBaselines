@@ -83,12 +83,11 @@ def load_distributions(
     for row in rows:
         relative_path = row["hdf5_path"]
         distribution = row["distribution"].strip()
-        assert relative_path not in distributions, (
-            f"Duplicate hdf5_path in {csv_path}: {relative_path}"
-        )
+        assert (
+            relative_path not in distributions
+        ), f"Duplicate hdf5_path in {csv_path}: {relative_path}"
         assert distribution in DISTRIBUTIONS, (
-            f"distribution must be ID or OOD: "
-            f"{relative_path} -> {distribution!r}"
+            f"distribution must be ID or OOD: " f"{relative_path} -> {distribution!r}"
         )
         distributions[relative_path] = distribution
 
@@ -159,14 +158,25 @@ def main() -> None:
         create_distribution_csv(distribution_csv_path, dataset_dir, hdf5_paths)
         return
 
-    distributions = load_distributions(
-        distribution_csv_path, dataset_dir, hdf5_paths
-    )
+    distributions = load_distributions(distribution_csv_path, dataset_dir, hdf5_paths)
     results = []
 
     for idx, hdf5_path in enumerate(hdf5_paths, start=1):
         relative_path = to_relative_path(hdf5_path, dataset_dir)
         distribution = distributions[relative_path]
+        if hdf5_path.with_name("failure_flag.csv").is_file():
+            results.append(
+                {
+                    "distribution": distribution,
+                    "success": False,
+                    "duration": None,
+                    "tpr": -1 / T_MAX_SECONDS,
+                }
+            )
+            print(
+                f"[{idx}/{count}][{distribution}] FAIL (failure_flag.csv) | {hdf5_path}"
+            )
+            continue
 
         with h5py.File(hdf5_path, "r") as h5file:
             if "time" not in h5file:
@@ -228,9 +238,7 @@ def main() -> None:
             results
             if distribution == "ALL"
             else [
-                result
-                for result in results
-                if result["distribution"] == distribution
+                result for result in results if result["distribution"] == distribution
             ]
         )
         print_summary(distribution, calculate_metrics(distribution_results))

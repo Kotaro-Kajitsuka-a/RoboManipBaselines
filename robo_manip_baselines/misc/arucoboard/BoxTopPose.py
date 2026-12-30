@@ -233,6 +233,8 @@ def main():
         if not np.isfinite(angle)
         else ("success" if 85 <= angle <= 95 else "outside")
     )
+    if args.video.with_name("failure_flag.csv").is_file():
+        status = "failure_flag"
     print(f"Final angle: {angle:.2f} deg ({status}, last frame)")
 
 

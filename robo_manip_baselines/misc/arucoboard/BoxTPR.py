@@ -21,6 +21,16 @@ from EvalBoxRotationTPR import (
 )
 
 
+def flagged_failure(video):
+    return video.with_name("failure_flag.csv").is_file()
+
+
+def failure_result():
+    return dict(
+        duration=None, final_deg=None, success=0, stable_s=None, tpr=-1 / T_MAX_SECONDS
+    )
+
+
 def save_video(video, t, points, angles, scores, result):
     edge = scores is None
     method = "edge_" if edge else ""
@@ -173,9 +183,7 @@ def main():
         human = Path("../RoboManipBaselines") / human
     datasets = args.datasets or [CLEAN, human]
     cv2.setNumThreads(1)
-    from ultralytics import YOLO
-
-    model = YOLO(str(args.weights))
+    model = None
     for dataset in datasets:
         rows, summary = [], []
         videos = sorted(dataset.rglob(FRONT))
@@ -193,16 +201,24 @@ def main():
         else:
             manifest = []
         for i, video in enumerate(videos, 1):
-            with h5py.File(video.parent / "main.rmb.hdf5") as f:
-                t = np.asarray(f["time"], dtype=float).ravel()
-            points, scores, poses = predict(model, video)
-            if not len(t) or len(t) != len(poses):
-                raise ValueError(f"Frame/time mismatch: {video}")
-            try:
-                result = score(t - t[0], poses[:, 3])
-            except ValueError as exc:
-                raise ValueError(f"{video}: {exc}") from exc
-            save_video(video, t - t[0], points, poses[:, 3], scores, result)
+            flagged = flagged_failure(video)
+            if flagged:
+                result = failure_result()
+            else:
+                if model is None:
+                    from ultralytics import YOLO
+
+                    model = YOLO(str(args.weights))
+                with h5py.File(video.parent / "main.rmb.hdf5") as f:
+                    t = np.asarray(f["time"], dtype=float).ravel()
+                points, scores, poses = predict(model, video)
+                if not len(t) or len(t) != len(poses):
+                    raise ValueError(f"Frame/time mismatch: {video}")
+                try:
+                    result = score(t - t[0], poses[:, 3])
+                except ValueError as exc:
+                    raise ValueError(f"{video}: {exc}") from exc
+                save_video(video, t - t[0], points, poses[:, 3], scores, result)
             group.append(result)
             row = dict(
                 dataset=dataset.name,
@@ -214,10 +230,13 @@ def main():
             )
             if manifest:
                 entry = manifest[i - 1]
-                corners = np.load(ROOT / f"teacher_{int(entry['id']):02}.npy")
-                if len(corners) != len(t):
-                    raise ValueError(f"Teacher length mismatch: {video}")
-                ref = score(t - t[0], np.array([pose(q)[3] for q in corners]))
+                if flagged:
+                    ref = result
+                else:
+                    corners = np.load(ROOT / f"teacher_{int(entry['id']):02}.npy")
+                    if len(corners) != len(t):
+                        raise ValueError(f"Teacher length mismatch: {video}")
+                    ref = score(t - t[0], np.array([pose(q)[3] for q in corners]))
                 marker.append(ref)
                 row.update(
                     split=entry["split"],
@@ -228,10 +247,12 @@ def main():
                     heldout.append(result)
                     marker_test.append(ref)
             rows.append(row)
-            print(
-                f"{dataset.name} {i}/{len(videos)}  {result['final_deg']:.2f} deg",
-                flush=True,
+            status = (
+                "FAIL (failure_flag.csv)"
+                if flagged
+                else f"{result['final_deg']:.2f} deg"
             )
+            print(f"{dataset.name} {i}/{len(videos)}  {status}", flush=True)
         summary.append(summarize(dataset.name, group))
         if marker:
             summary.append(summarize("BoxRotationTop_ArUco", marker))

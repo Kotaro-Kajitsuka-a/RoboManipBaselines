@@ -15,6 +15,7 @@ from BoxEdgeTPR import (
     env_estimator,
     estimate,
     evaluate,
+    flagged_failure,
     load_end_time,
     load_success,
     manual_timestamps,
@@ -140,6 +141,10 @@ def successful_videos(root, env, review, auto=False):
     errors = []
     saved = existing = failed = 0
     for n, video in enumerate(videos, 1):
+        if flagged_failure(video):
+            print(f"FAIL (failure_flag.csv): {video.parent.relative_to(root)}")
+            failed += 1
+            continue
         path = video.with_name(END_TIME)
         if auto and path.exists():
             existing += 1

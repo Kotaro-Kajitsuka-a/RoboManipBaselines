@@ -12,6 +12,8 @@ from BoxTPR import (
     CLEAN,
     FRONT,
     T_MAX_SECONDS,
+    failure_result,
+    flagged_failure,
     print_summary,
     save_video,
     score,
@@ -161,21 +163,37 @@ def manual_result(video, success, end_s, write_video):
 
 
 def evaluate(video, estimator=estimate, write_video=True, end_s=None):
+    if flagged_failure(video):
+        return dict(
+            **failure_result(), edges=None, judgment="failure_flag", time_source=None
+        ), None
     t = read_timestamps(video)
     if end_s is not None and not 0 < end_s <= t[-1]:
         raise ValueError(f"End {end_s}s outside recording (0, {t[-1]}]s: {video}")
-    angles = np.full(len(t), np.nan)
-    lines = []
     cap = cv2.VideoCapture(str(video))
-    try:
+
+    def frames():
+        nonlocal frame
         for i in range(len(t)):
             ok, frame = cap.read()
             if not ok:
                 raise ValueError(f"Missing frame {i}: {video}")
             if frame.shape[:2] != (480, 640):
                 raise ValueError(f"Expected 640x480 front RGB: {video}")
-            angles[i], edges = estimator(frame, previous=angles[i - 1] if i else np.nan)
-            lines.append(edges)
+            yield frame
+
+    frame = None
+    try:
+        if hasattr(estimator, "track"):
+            angles, lines = estimator.track(frames(), t)
+        else:
+            angles = np.full(len(t), np.nan)
+            lines = []
+            for i, image in enumerate(frames()):
+                angles[i], edges = estimator(
+                    image, previous=angles[i - 1] if i else np.nan
+                )
+                lines.append(edges)
         if cap.read()[0]:
             raise ValueError(f"Extra frames: {video}")
     finally:
@@ -188,7 +206,9 @@ def evaluate(video, estimator=estimate, write_video=True, end_s=None):
         save_video(video, t, lines, angles, None, result)
     for line in lines[-1]:
         cv2.line(frame, *np.rint(line).astype(int), (255, 233, 30), 2, cv2.LINE_AA)
-    return dict(**result, edges=len(lines[-1])), frame
+    return dict(
+        **result, edges=len(lines[-1]), judgment="edge", time_source="RMB"
+    ), frame
 
 
 def evaluation_times(videos, args):
@@ -196,6 +216,8 @@ def evaluation_times(videos, args):
         return {}
     times = {}
     for video in videos:
+        if flagged_failure(video):
+            continue
         end = load_end_time(video)
         if end is not None:
             times[video] = end
@@ -208,10 +230,8 @@ def evaluate_env(root, videos, estimator, write_video, times):
     groups = {}
     for video in videos:
         episode = video.parent.relative_to(root)
-        success = load_success(video)
-        if success is None:
+        if flagged_failure(video) or (success := load_success(video)) is None:
             result, _ = evaluate(video, estimator, write_video, times.get(video))
-            result.update(judgment="edge", time_source="RMB")
         else:
             result = manual_result(video, success, times.get(video), write_video)
         rows.append(dict(dataset=root.name, episode=str(episode), **result))

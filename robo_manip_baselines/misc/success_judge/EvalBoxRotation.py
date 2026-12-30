@@ -63,6 +63,10 @@ def main() -> None:
 
     score_list = []
     for idx, hdf5_path in enumerate(hdf5_paths, start=1):
+        if hdf5_path.with_name("failure_flag.csv").is_file():
+            score_list.append(0.0)
+            print(f"FAIL (failure_flag.csv), score=0 | {hdf5_path}")
+            continue
         with h5py.File(hdf5_path, "r") as h5file:
             if "time" not in h5file:
                 raise KeyError(f"time key is missing in {hdf5_path}")

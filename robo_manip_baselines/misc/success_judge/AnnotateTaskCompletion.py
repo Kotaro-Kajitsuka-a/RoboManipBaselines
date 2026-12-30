@@ -185,6 +185,14 @@ class TaskCompletionAnnotator:
             print(f"[{self.__class__.__name__}] Saved: {result}")
 
     def annotate_one(self, rmb_path, file_idx, num_files):
+        if (Path(rmb_path) / "failure_flag.csv").is_file():
+            return {
+                "rmb_path": rmb_path,
+                "camera": self.camera or "",
+                "completion_frame": -1,
+                "completion_time": "",
+                "success": 0,
+            }
         with RmbData(rmb_path) as rmb_data:
             rgb_key = find_rgb_key(rmb_data, self.camera)
         camera = DataKey.get_camera_name(rgb_key)

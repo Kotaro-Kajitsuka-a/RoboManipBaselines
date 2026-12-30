@@ -1,5 +1,9 @@
 # BoxRotationTop の front 動画から終了角を判定する
 
+## 強制失敗の指定
+
+評価対象の `.rmb` ディレクトリに空の `failure_flag.csv` を置くと、保存済みの成功判定や角度より優先して失敗とする。Edge・YOLOのTPR評価では推定を省略し、成功率の分母に含め、ATRからは除外し、TPRには −1/30 を加える。既存の推定動画は更新されない。終了時刻の入力・自動保存もスキップする。フラグを外して再評価すると通常の判定に戻る。
+
 ## 全動画の推定と集計
 
 このPCではリポジトリ直下から次の1行。環境変数の設定は不要。GPU利用札を取得して名前付き tmux 内で実行する。
@@ -26,6 +30,8 @@ uv run --no-sync python robo_manip_baselines/misc/arucoboard/BoxEdgeTPR.py robo_
 - 各動画と同じ場所に水色の検出線付き `front_rgb_image_edge_estimation_result.rmb.mp4` を保存する。
 - 共通版と `BoxEdgeTPREnv1.py`・`BoxEdgeTPREnv2.py` は、各データセット直下に集計の `box_edges_summary.csv` と試行別の `box_edges.csv` を保存する。Edge版・YOLO版ともに評価時にHTMLは生成しない。
 - Edge版は `box_end_time.csv` の終了時刻を所要時間とATR・TPRの計算に使う。成否と最終角度には影響しない。成功時のTPRは所要時間を上限30秒として逆数を取る。`--no-manual-end` で全試行に記録終了時刻を使う。動画の出力を省くには `--no-video` を付ける。
+
+Env1では各フレームの矩形候補から、箱の中心と向きの変化を考慮して動画全体で経路を選ぶ。前後の観測の間隔が0.45秒以内なら外れ値を飛ばして補間する。始端・終端は外挿しない。最終フレームの検出がない場合は手動判定する。
 
 ## 成功した試行の終了時刻を入力する
 

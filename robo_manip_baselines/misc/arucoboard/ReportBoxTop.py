@@ -146,6 +146,7 @@ def main():
             name = file.stem
             test = name.startswith("T")
             path = Path(str(d["path"]))
+            flagged = path.with_name("failure_flag.csv").is_file()
             angle = d["poses"][:, 3]
             gt = d["reference"][:, 3]
             delta = difference(angle, gt)
@@ -189,8 +190,8 @@ def main():
                     "ref": values(gt),
                     "seconds": values(d["t"]),
                     "j": int(j),
-                    "end": label(angle[-1]),
-                    "target": label(gt[j]),
+                    "end": "失敗フラグ" if flagged else label(angle[-1]),
+                    "target": "失敗フラグ" if flagged else label(gt[j]),
                     "error": values([delta[j]])[0],
                     "photos": photos,
                 }

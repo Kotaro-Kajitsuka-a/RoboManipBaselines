@@ -56,9 +56,7 @@ def make_summary_row(name, metrics):
         "rmb_path": "__summary__" if name == "ALL" else f"__summary_{name}__",
         "camera": "",
         "completion_frame": "",
-        "completion_time": (
-            f"ATR={metrics['atr']:.6f},TPR={metrics['tpr']:.6f}"
-        ),
+        "completion_time": (f"ATR={metrics['atr']:.6f},TPR={metrics['tpr']:.6f}"),
         "success": (
             f"{metrics['success_count']}/{metrics['total_count']} "
             f"({metrics['success_rate']:.2%})"
@@ -84,9 +82,9 @@ def main():
         rows = list(reader)
         fieldnames = list(reader.fieldnames)
 
-    assert fieldnames[-1] == DISTRIBUTION_COLUMN, (
-        f"The last csv column must be '{DISTRIBUTION_COLUMN}': {fieldnames}"
-    )
+    assert (
+        fieldnames[-1] == DISTRIBUTION_COLUMN
+    ), f"The last csv column must be '{DISTRIBUTION_COLUMN}': {fieldnames}"
 
     # 以前追加した summary を削除
     rows = [row for row in rows if not row["rmb_path"].startswith("__summary")]
@@ -98,17 +96,20 @@ def main():
             f"{row['rmb_path']} -> {row[DISTRIBUTION_COLUMN]!r}"
         )
 
+    # Apply the flag only to the summary, keeping the original annotation reversible.
+    evaluation_rows = [
+        dict(row, success="0")
+        if (args.csv_path.parent / row["rmb_path"] / "failure_flag.csv").is_file()
+        else row
+        for row in rows
+    ]
     metrics_by_distribution = {
         distribution: calculate_metrics(
-            [
-                row
-                for row in rows
-                if row[DISTRIBUTION_COLUMN] == distribution
-            ]
+            [row for row in evaluation_rows if row[DISTRIBUTION_COLUMN] == distribution]
         )
         for distribution in DISTRIBUTIONS
     }
-    metrics_by_distribution["ALL"] = calculate_metrics(rows)
+    metrics_by_distribution["ALL"] = calculate_metrics(evaluation_rows)
 
     for distribution in (*DISTRIBUTIONS, "ALL"):
         rows.append(
