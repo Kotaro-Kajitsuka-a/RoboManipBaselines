@@ -20,6 +20,18 @@ from BoxTPR import (
 
 RAYS = BASE[:3, :3] @ np.linalg.inv(K)
 END_TIME = "box_end_time.csv"
+MANUAL_SUCCESS = "box_success.csv"
+
+
+def load_success(video):
+    path = video.with_name(MANUAL_SUCCESS)
+    if not path.exists():
+        return None
+    with path.open(newline="") as f:
+        rows = list(csv.reader(f))
+    if rows not in ([["success"], ["0"]], [["success"], ["1"]]):
+        raise ValueError(f"Expected success 0 or 1 in {path}")
+    return int(rows[1][0])
 
 
 def load_end_time(video):
@@ -106,6 +118,48 @@ def read_timestamps(video):
     return t - t[0]
 
 
+def manual_timestamps(video):
+    cap = cv2.VideoCapture(str(video))
+    try:
+        count = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+        fps = cap.get(cv2.CAP_PROP_FPS)
+    finally:
+        cap.release()
+    if count < 2:
+        raise ValueError(f"Cannot read video: {video}")
+    try:
+        t = read_timestamps(video)
+        if len(t) == count:
+            return t, "RMB"
+        print(f"Frame/time mismatch: {video}")
+    except (ValueError, RuntimeError) as exc:
+        print(exc)
+    if not np.isfinite(fps) or fps <= 0:
+        raise ValueError(f"Invalid FPS: {video}")
+    print(f"Using estimated times from video FPS ({fps}): {video}", flush=True)
+    return np.arange(count) / fps, "FPS"
+
+
+def manual_result(video, success, end_s, write_video):
+    t, source = manual_timestamps(video)
+    duration = float(t[-1] if end_s is None or not success else end_s)
+    if not 0 < duration <= t[-1]:
+        raise ValueError(f"Invalid manual duration {duration}: {video}")
+    result = dict(
+        duration=duration,
+        final_deg=None,
+        success=success,
+        stable_s=None,
+        tpr=1 / min(duration, T_MAX_SECONDS) if success else -1 / T_MAX_SECONDS,
+        edges=None,
+        judgment="manual",
+        time_source=source,
+    )
+    if write_video:
+        save_video(video, t, [()] * len(t), np.full(len(t), np.nan), None, result)
+    return result
+
+
 def evaluate(video, estimator=estimate, write_video=True, end_s=None):
     t = read_timestamps(video)
     if end_s is not None and not 0 < end_s <= t[-1]:
@@ -160,7 +214,12 @@ def evaluate_env(root, videos, estimator, write_video, times):
     groups = {}
     for video in videos:
         episode = video.parent.relative_to(root)
-        result, _ = evaluate(video, estimator, write_video, times.get(video))
+        success = load_success(video)
+        if success is None:
+            result, _ = evaluate(video, estimator, write_video, times.get(video))
+            result.update(judgment="edge", time_source="RMB")
+        else:
+            result = manual_result(video, success, times.get(video), write_video)
         rows.append(dict(dataset=root.name, episode=str(episode), **result))
         if episode.parts and episode.parts[0].startswith("seed"):
             groups.setdefault(episode.parts[0], []).append(result)

@@ -33,7 +33,11 @@ uv run --no-sync python robo_manip_baselines/misc/arucoboard/BoxEdgeTPR.py robo_
 uv run python robo_manip_baselines/misc/arucoboard/BoxEndTimes.py robo_manip_baselines/dataset/HumanDemoBoxRotationENV1
 ```
 
-毎回、保存済みの終了時刻を無視して全試行をEdgeで判定し、成功した未入力の動画だけを再生する。パスの ENV1・ENV2 から環境を判別し、どちらもない場合は共通版を使う。環境を直接指定するには `--env 1` または `--env 2` を付ける。
+保存済みの終了時刻を無視してEdgeで判定し、成功した未入力の動画だけを再生する。パスの ENV1・ENV2 から環境を判別し、どちらもない場合は共通版を使う。環境を直接指定するには `--env 1` または `--env 2` を付ける。
+
+Edgeでエラーが出た試行は判定時点の動画を表示する。Rで先頭から再生し、Yで成功、Nで失敗、Sで保留、Qで終了する。Y/Nは各試行の `box_success.csv` に即時保存され、次回の入力時とEdge評価時にはその判定を使う。再判定には `--review` を付ける。保留したエラーは評価前に再度このスクリプトで判定する。
+
+手動判定は `box_edges.csv` の `judgment` が `manual` となり、角度・安定区間の開始時刻・辺の数は空欄になる。HDF5の時刻が使えない場合は動画のFPSから時間を概算し、`time_source` に `FPS` と記録する。`--clear` と `--no-manual-end` は手動の成否判定には影響しない。
 
 Spaceで一時停止し、A/Dでコマ送りしてEnterで保存する。Sでスキップ、Qで終了する。`--review` で入力済みの成功試行も確認できる。
 

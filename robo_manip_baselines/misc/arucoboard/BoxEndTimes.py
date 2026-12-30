@@ -11,18 +11,31 @@ import numpy as np
 from BoxEdgeTPR import (
     END_TIME,
     FRONT,
+    MANUAL_SUCCESS,
+    T_MAX_SECONDS,
     env_estimator,
     estimate,
     evaluate,
     load_end_time,
-    read_timestamps,
+    load_success,
+    manual_timestamps,
 )
 
 WINDOW = "Box end time"
 
 
-def annotate(video, number, saved):
-    t = read_timestamps(video)
+def save_value(path, column, value):
+    tmp = path.with_suffix(".csv.tmp")
+    with tmp.open("w", newline="") as f:
+        writer = csv.writer(f)
+        writer.writerow([column])
+        writer.writerow([value])
+    tmp.replace(path)
+    print(f"Saved {column}={value} to {path}", flush=True)
+
+
+def annotate(video, number, saved, judge=False):
+    t, source = manual_timestamps(video)
     cap = cv2.VideoCapture(str(video))
     try:
         if not cap.isOpened() or int(cap.get(cv2.CAP_PROP_FRAME_COUNT)) != len(t):
@@ -30,6 +43,9 @@ def annotate(video, number, saved):
         i = 0 if saved is None else min(int(np.searchsorted(t, saved)), len(t) - 1)
         playing = saved is None
         typed = "" if saved is None else str(saved)
+        if judge:
+            i = int(np.searchsorted(t, min(t[-1], T_MAX_SECONDS)))
+            playing = False
         previous = -1
         while True:
             start = time.monotonic()
@@ -48,11 +64,16 @@ def annotate(video, number, saved):
             view = cv2.copyMakeBorder(frame, 0, 105, 0, 0, cv2.BORDER_CONSTANT)
             for row, text in enumerate(
                 [
-                    f"{number}  {video.parent.name[-30:]}   {t[i]:.3f} / {t[-1]:.3f} s",
-                    f"End (s): {typed or f'{end:.3f}'}"
+                    f"{number}  {video.parent.name[-24:]}   {t[i]:.3f} / {t[-1]:.3f} s",
+                    "Edge error: Y success / N failure"
+                    if judge
+                    else f"End (s): {typed or f'{end:.3f}'}"
                     + ("" if valid else "   outside recording"),
-                    "Space play/pause   A/D frame   J/L -/+1s   Backspace erase",
-                    "Type seconds or use current frame   Enter save   S skip   Q quit",
+                    "Space play/pause   A/D frame   J/L -/+1s   "
+                    + ("FPS estimate" if source == "FPS" else "RMB time"),
+                    "R replay   S defer   Q quit"
+                    if judge
+                    else "Type seconds or use current frame   Enter save   S skip   Q quit",
                 ]
             ):
                 cv2.putText(
@@ -78,16 +99,21 @@ def annotate(video, number, saved):
                 return "quit"
             if key == ord("s"):
                 return None
-            if key in (10, 13) and valid:
+            if judge and chr(key).lower() in ("y", "n"):
+                return int(chr(key).lower() == "y")
+            if judge and key == ord("r"):
+                i, playing = 0, True
+                continue
+            if not judge and key in (10, 13) and valid:
                 return float(end)
             if key == 32:
                 playing = not playing
                 if playing and i == len(t) - 1:
                     i = 0
                 typed = ""
-            elif key in (8, 127):
+            elif not judge and key in (8, 127):
                 playing, typed = False, typed[:-1]
-            elif chr(key) in "0123456789.":
+            elif not judge and chr(key) in "0123456789.":
                 playing = False
                 if saved is not None:
                     typed, saved = "", None
@@ -106,7 +132,7 @@ def annotate(video, number, saved):
         cap.release()
 
 
-def successful_videos(root, env):
+def successful_videos(root, env, review):
     videos = sorted(root.rglob(FRONT))
     if not videos:
         raise FileNotFoundError(f"No {FRONT} in {root}")
@@ -120,11 +146,32 @@ def successful_videos(root, env):
             f"[Edge {number or 'default'} {n}/{len(videos)}] {video.parent.relative_to(root)}",
             flush=True,
         )
-        # Always judge the original recording, even when reviewing saved times.
-        result, _ = evaluate(video, estimator, write_video=False)
-        if result["success"]:
+        success = load_success(video)
+        if success is None:
+            try:
+                result, _ = evaluate(video, estimator, write_video=False)
+                success = result["success"]
+            except (ValueError, RuntimeError, OSError, cv2.error) as exc:
+                print(f"Edge error: {video}: {exc}", flush=True)
+                success = None
+        elif review:
+            print(f"Previous manual success: {success}")
+            success = None
+        if success is None:
+            try:
+                choice = annotate(video, f"{n}/{len(videos)}", None, judge=True)
+            except (ValueError, cv2.error) as exc:
+                print(f"Cannot review {video}: {exc}", flush=True)
+                continue
+            if choice == "quit":
+                return []
+            if choice is None:
+                continue
+            success = choice
+            save_value(video.with_name(MANUAL_SUCCESS), "success", success)
+        if success:
             passed.append(video)
-    print(f"Edge success: {len(passed)}/{len(videos)}", flush=True)
+    print(f"Selected for timing: {len(passed)}/{len(videos)}", flush=True)
     return passed
 
 
@@ -151,7 +198,7 @@ def main():
             path.unlink()
         print(f"Deleted {len(paths)} {END_TIME} files under {root}")
         return
-    videos = successful_videos(root, args.env)
+    videos = successful_videos(root, args.env, args.review)
     for n, video in enumerate(videos, 1):
         episode = str(video.parent.relative_to(root))
         saved = load_end_time(video)
@@ -162,14 +209,7 @@ def main():
         if end == "quit":
             break
         if end is not None:
-            path = video.with_name(END_TIME)
-            tmp = path.with_suffix(".csv.tmp")
-            with tmp.open("w", newline="") as f:
-                writer = csv.writer(f)
-                writer.writerow(["end_s"])
-                writer.writerow([end])
-            tmp.replace(path)
-            print(f"Saved {end:.3f} s to {path}")
+            save_value(video.with_name(END_TIME), "end_s", end)
 
 
 if __name__ == "__main__":

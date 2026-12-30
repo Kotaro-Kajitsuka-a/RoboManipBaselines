@@ -84,6 +84,8 @@ def save_video(video, t, points, angles, scores, result):
                 cv2.rectangle(frame, (0, 421), (639, 479), (33, 30, 21), -1)
                 text = f"Yaw {angle:6.2f} deg" if valid else "No detection"
                 status = ("IN RANGE" if inside else "OUTSIDE") if valid else "MISSING"
+                if result.get("judgment") == "manual":
+                    text, status = f"Manual ({result['time_source']})", ""
                 if t[i] >= min(result["duration"], T_MAX_SECONDS):
                     status = "SUCCESS" if result["success"] else "FAIL"
                     color = (137, 238, 75) if result["success"] else (80, 110, 255)
@@ -146,7 +148,9 @@ def score(t, angles, end_s=None):
 
 def summarize(name, group):
     metrics = calculate_metrics(group)
-    entries = [r["stable_s"] for r in group if r["success"]]
+    entries = [
+        r["stable_s"] for r in group if r["success"] and r["stable_s"] is not None
+    ]
     return dict(
         dataset=name,
         **metrics,
