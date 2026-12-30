@@ -131,13 +131,19 @@ def annotate(video, number, saved, judge=False):
         cap.release()
 
 
-def successful_videos(root, env, review):
+def successful_videos(root, env, review, auto=False):
     videos = sorted(root.rglob(FRONT))
     if not videos:
         raise FileNotFoundError(f"No {FRONT} in {root}")
     cv2.setNumThreads(1)
     passed = []
+    errors = []
+    saved = existing = failed = 0
     for n, video in enumerate(videos, 1):
+        path = video.with_name(END_TIME)
+        if auto and path.exists():
+            existing += 1
+            continue
         match = re.search(r"env([12])(?!\d)", str(video.absolute()), re.IGNORECASE)
         number = env or (int(match[1]) if match else None)
         estimator = env_estimator(number) if number else estimate
@@ -145,17 +151,31 @@ def successful_videos(root, env, review):
             f"[Edge {number or 'default'} {n}/{len(videos)}] {video.parent.relative_to(root)}",
             flush=True,
         )
-        success = load_success(video)
-        if success is None:
-            try:
+        try:
+            success = load_success(video)
+            if success is None:
                 result, _ = evaluate(video, estimator, write_video=False)
                 success = result["success"]
-            except (ValueError, RuntimeError, OSError, cv2.error) as exc:
-                print(f"Edge error: {video}: {exc}", flush=True)
+                duration = result["duration"]
+            elif review:
+                print(f"Previous manual success: {success}")
                 success = None
-        elif review:
-            print(f"Previous manual success: {success}")
+            elif auto and success:
+                t, _ = manual_timestamps(video)
+                duration = float(t[-1])
+        except (ValueError, RuntimeError, OSError, cv2.error) as exc:
+            if auto:
+                errors.append((video.parent.relative_to(root), str(exc)))
+                continue
+            print(f"Edge error: {video}: {exc}", flush=True)
             success = None
+        if auto:
+            if success:
+                save_value(path, "end_s", duration)
+                saved += 1
+            else:
+                failed += 1
+            continue
         if success is None:
             try:
                 choice = annotate(video, f"{n}/{len(videos)}", None, judge=True)
@@ -170,7 +190,14 @@ def successful_videos(root, env, review):
             save_value(video.with_name(MANUAL_SUCCESS), "success", success)
         if success:
             passed.append(video)
-    print(f"Selected for timing: {len(passed)}/{len(videos)}", flush=True)
+    if auto:
+        print(
+            f"Saved: {saved}, existing: {existing}, failed: {failed}, unresolved: {len(errors)}"
+        )
+        for episode, error in errors:
+            print(f"Needs review: {episode}: {error}")
+    else:
+        print(f"Selected for timing: {len(passed)}/{len(videos)}", flush=True)
     return passed
 
 
@@ -178,6 +205,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("dataset", type=Path)
     mode = parser.add_mutually_exclusive_group()
+    mode.add_argument(
+        "--auto",
+        action="store_true",
+        help="Save recording end for successful episodes without an end time, without opening a window",
+    )
     mode.add_argument("--review", action="store_true", help="Include saved successes")
     mode.add_argument(
         "--clear",
@@ -197,11 +229,21 @@ def main():
             path.unlink()
         print(f"Deleted {len(paths)} {END_TIME} files under {root}")
         return
-    videos = successful_videos(root, args.env, args.review)
+    if args.auto:
+        successful_videos(root, args.env, review=False, auto=True)
+        return
+    try:
+        mark_times(root, args.env, args.review)
+    finally:
+        cv2.destroyAllWindows()
+
+
+def mark_times(root, env, review):
+    videos = successful_videos(root, env, review)
     for n, video in enumerate(videos, 1):
         episode = str(video.parent.relative_to(root))
         saved = load_end_time(video)
-        if saved is not None and not args.review:
+        if saved is not None and not review:
             continue
         print(f"[{n}/{len(videos)}] {episode}", flush=True)
         end = annotate(video, f"{n}/{len(videos)}", saved)
@@ -212,7 +254,4 @@ def main():
 
 
 if __name__ == "__main__":
-    try:
-        main()
-    finally:
-        cv2.destroyAllWindows()
+    main()

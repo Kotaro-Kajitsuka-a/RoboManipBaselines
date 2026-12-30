@@ -41,6 +41,14 @@ Edgeでエラーが出た試行は判定時点の動画を表示する。Rで先
 
 Spaceで一時停止し、A/Dでコマ送りしてEnterで保存する。Sでスキップ、Qで終了する。`--review` で入力済みの成功試行も確認できる。
 
+成功した未入力の試行に録画終了時刻を一括保存するには、次のように実行する。
+
+```bash
+uv run python robo_manip_baselines/misc/arucoboard/BoxEndTimes.py robo_manip_baselines/dataset/HumanDemoBoxRotationENV1 --auto
+```
+
+既存の `box_end_time.csv` は保持する。保存済みの手動判定を優先し、それ以外はEdgeで判定する。判定できない試行は保存せず、最後に `Needs review` と表示する。後から通常起動で判定できる。自動保存分も `--review` で修正できる。
+
 **`--clear` は指定ディレクトリ以下の全ての `box_end_time.csv` を削除して終了する。** 失敗試行のファイルも削除対象になる。
 
 ## 個別処理と再学習の環境
