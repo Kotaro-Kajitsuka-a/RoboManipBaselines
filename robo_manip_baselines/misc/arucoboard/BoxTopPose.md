@@ -27,6 +27,18 @@ uv run --no-sync python robo_manip_baselines/misc/arucoboard/BoxEdgeTPR.py robo_
 - 共通版と `BoxEdgeTPREnv1.py`・`BoxEdgeTPREnv2.py` は、各データセット直下に集計の `box_edges_summary.csv` と試行別の `box_edges.csv` を保存する。Edge版・YOLO版ともに評価時にHTMLは生成しない。
 - Edge版は各エピソードの `box_end_time.csv` があれば指定した終了時刻を使う。`--no-manual-end` で全試行に記録終了時刻を使う。動画の出力を省くには `--no-video` を付ける。
 
+## 成功した試行の終了時刻を入力する
+
+```bash
+uv run python robo_manip_baselines/misc/arucoboard/BoxEndTimes.py robo_manip_baselines/dataset/HumanDemoBoxRotationENV1
+```
+
+毎回、保存済みの終了時刻を無視して全試行をEdgeで判定し、成功した未入力の動画だけを再生する。パスの ENV1・ENV2 から環境を判別し、どちらもない場合は共通版を使う。環境を直接指定するには `--env 1` または `--env 2` を付ける。
+
+Spaceで一時停止し、A/Dでコマ送りしてEnterで保存する。Sでスキップ、Qで終了する。`--review` で入力済みの成功試行も確認できる。
+
+**`--clear` は指定ディレクトリ以下の全ての `box_end_time.csv` を削除して終了する。** 失敗試行のファイルも削除対象になる。
+
 ## 個別処理と再学習の環境
 
 リポジトリ直下から実行。学習済み重みは `runs/box_top_pose/fit/weights/best.pt`。2026-12-24 に RTX 3050 Laptop 4 GB、PyTorch 2.12.1+cu130、Ultralytics 8.4.254 で実行した。ローカルの .venv に不足する依存は runs 内に分離した。このPCでは追加依存を導入済み。別のPCでは下記の uv pip install で追加依存を導入する。

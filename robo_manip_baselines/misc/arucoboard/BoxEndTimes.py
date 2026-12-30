@@ -1,13 +1,22 @@
-"""Mark front-video end times in seconds, used automatically by BoxEdgeTPREnv1/2."""
+"""Mark end times in seconds for episodes that pass the Edge evaluation."""
 
 import argparse
 import csv
+import re
 import time
 from pathlib import Path
 
 import cv2
 import numpy as np
-from BoxEdgeTPR import END_TIME, FRONT, load_end_time, read_timestamps
+from BoxEdgeTPR import (
+    END_TIME,
+    FRONT,
+    env_estimator,
+    estimate,
+    evaluate,
+    load_end_time,
+    read_timestamps,
+)
 
 WINDOW = "Box end time"
 
@@ -97,15 +106,52 @@ def annotate(video, number, saved):
         cap.release()
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("dataset", type=Path)
-    parser.add_argument("--review", action="store_true", help="Include saved episodes")
-    args = parser.parse_args()
-    root = args.dataset
+def successful_videos(root, env):
     videos = sorted(root.rglob(FRONT))
     if not videos:
         raise FileNotFoundError(f"No {FRONT} in {root}")
+    cv2.setNumThreads(1)
+    passed = []
+    for n, video in enumerate(videos, 1):
+        match = re.search(r"env([12])(?!\d)", str(video.absolute()), re.IGNORECASE)
+        number = env or (int(match[1]) if match else None)
+        estimator = env_estimator(number) if number else estimate
+        print(
+            f"[Edge {number or 'default'} {n}/{len(videos)}] {video.parent.relative_to(root)}",
+            flush=True,
+        )
+        # Always judge the original recording, even when reviewing saved times.
+        result, _ = evaluate(video, estimator, write_video=False)
+        if result["success"]:
+            passed.append(video)
+    print(f"Edge success: {len(passed)}/{len(videos)}", flush=True)
+    return passed
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("dataset", type=Path)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--review", action="store_true", help="Include saved successes")
+    mode.add_argument(
+        "--clear",
+        action="store_true",
+        help=f"Delete all {END_TIME} under dataset and exit",
+    )
+    parser.add_argument(
+        "--env", type=int, choices=(1, 2), help="Override ENV1/ENV2 path detection"
+    )
+    args = parser.parse_args()
+    root = args.dataset
+    if not root.is_dir():
+        raise NotADirectoryError(root)
+    if args.clear:
+        paths = [path for path in root.rglob(END_TIME) if path.is_file()]
+        for path in paths:
+            path.unlink()
+        print(f"Deleted {len(paths)} {END_TIME} files under {root}")
+        return
+    videos = successful_videos(root, args.env)
     for n, video in enumerate(videos, 1):
         episode = str(video.parent.relative_to(root))
         saved = load_end_time(video)
