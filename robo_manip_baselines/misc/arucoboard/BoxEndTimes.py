@@ -7,7 +7,7 @@ from pathlib import Path
 
 import cv2
 import numpy as np
-from BoxEdgeTPR import END_TIMES, FRONT, load_end_times, read_timestamps
+from BoxEdgeTPR import END_TIME, FRONT, load_end_time, read_timestamps
 
 WINDOW = "Box end time"
 
@@ -106,23 +106,22 @@ def main():
     videos = sorted(root.rglob(FRONT))
     if not videos:
         raise FileNotFoundError(f"No {FRONT} in {root}")
-    path = root / END_TIMES
-    times = load_end_times(root) if path.exists() else {}
     for n, video in enumerate(videos, 1):
         episode = str(video.parent.relative_to(root))
-        if episode in times and not args.review:
+        saved = load_end_time(video)
+        if saved is not None and not args.review:
             continue
         print(f"[{n}/{len(videos)}] {episode}", flush=True)
-        end = annotate(video, f"{n}/{len(videos)}", times.get(episode))
+        end = annotate(video, f"{n}/{len(videos)}", saved)
         if end == "quit":
             break
         if end is not None:
-            times[episode] = end
+            path = video.with_name(END_TIME)
             tmp = path.with_suffix(".csv.tmp")
             with tmp.open("w", newline="") as f:
                 writer = csv.writer(f)
-                writer.writerow(["episode", "end_s"])
-                writer.writerows(times.items())
+                writer.writerow(["end_s"])
+                writer.writerow([end])
             tmp.replace(path)
             print(f"Saved {end:.3f} s to {path}")
 

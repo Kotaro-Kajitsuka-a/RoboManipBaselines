@@ -22,28 +22,23 @@ from BoxTPR import (
 
 RAYS = BASE[:3, :3] @ np.linalg.inv(K)
 OUT = Path("outputs_to_user")
-END_TIMES = "box_end_times.csv"
+END_TIME = "box_end_time.csv"
 
 
-def load_end_times(root):
-    path = root / END_TIMES
-    times = {}
-    with path.open(newline="") as f:
-        reader = csv.DictReader(f)
-        if reader.fieldnames != ["episode", "end_s"]:
-            raise ValueError(f"Expected episode,end_s in {path}")
-        for row in reader:
-            episode = row["episode"]
-            try:
-                end = float(row["end_s"])
-            except (ValueError, TypeError) as exc:
-                raise ValueError(f"Invalid time at {path}:{reader.line_num}") from exc
-            if not episode or episode in times or not np.isfinite(end) or end <= 0:
-                raise ValueError(
-                    f"Invalid or duplicate entry at {path}:{reader.line_num}"
-                )
-            times[episode] = end
-    return times
+def load_end_time(video):
+    path = video.with_name(END_TIME)
+    if not path.exists():
+        return None
+    try:
+        with path.open(newline="") as f:
+            header, row = csv.reader(f)
+        (value,) = row
+        end = float(value)
+    except ValueError as exc:
+        raise ValueError(f"Expected one end_s value in {path}") from exc
+    if header != ["end_s"] or not np.isfinite(end) or end <= 0:
+        raise ValueError(f"Invalid end_s in {path}")
+    return end
 
 
 def plane(points):
@@ -151,13 +146,14 @@ def evaluate(video, estimator=estimate, write_video=True, end_s=None):
     return dict(**result, edges=len(lines[j])), decision
 
 
-def evaluation_times(root, videos, args):
-    if args.no_manual_end or not (root / END_TIMES).exists():
+def evaluation_times(videos, args):
+    if args.no_manual_end:
         return {}
-    times = load_end_times(root)
-    episodes = {str(v.parent.relative_to(root)) for v in videos}
-    if times.keys() - episodes:
-        raise ValueError(f"Unmatched episodes in {root / END_TIMES}")
+    times = {}
+    for video in videos:
+        end = load_end_time(video)
+        if end is not None:
+            times[video] = end
     print(f"Manual end: {len(times)}, recording end: {len(videos) - len(times)}")
     return times
 
@@ -167,7 +163,7 @@ def evaluate_env(root, videos, estimator, write_video, times):
     groups = {}
     for video in videos:
         episode = video.parent.relative_to(root)
-        result, _ = evaluate(video, estimator, write_video, times.get(str(episode)))
+        result, _ = evaluate(video, estimator, write_video, times.get(video))
         rows.append(dict(dataset=root.name, episode=str(episode), **result))
         if episode.parts and episode.parts[0].startswith("seed"):
             groups.setdefault(episode.parts[0], []).append(result)
@@ -192,7 +188,7 @@ def parse_args(description):
     parser.add_argument(
         "--no-manual-end",
         action="store_true",
-        help=f"Ignore {END_TIMES} and use recording end for all episodes",
+        help=f"Ignore {END_TIME} and use recording end for all episodes",
     )
     parser.add_argument(
         "--no-video", action="store_true", help="Skip annotated MP4 encoding"
@@ -212,7 +208,7 @@ def run_env(env, estimator, description):
         videos = sorted(root.rglob(FRONT))
         if not videos:
             raise FileNotFoundError(f"No {FRONT} in {root}. Extract the dataset first.")
-        times = evaluation_times(root, videos, args)
+        times = evaluation_times(videos, args)
         evaluate_env(root, videos, estimator, not args.no_video, times)
 
 
@@ -236,7 +232,7 @@ def main():
             raise FileNotFoundError(f"No {FRONT} in {root}. Extract the dataset first.")
         parts = {part.lower() for part in root.parts}
         env = next((n for n in (1, 2) if f"humandemoboxrotationenv{n}" in parts), None)
-        times = evaluation_times(root, videos, args)
+        times = evaluation_times(videos, args)
         if env is not None:
             evaluate_env(root, videos, env_estimator(env), not args.no_video, times)
             continue
@@ -244,7 +240,7 @@ def main():
         for i, video in enumerate(videos):
             episode = str(video.parent.relative_to(root))
             result, frame = evaluate(
-                video, write_video=not args.no_video, end_s=times.get(episode)
+                video, write_video=not args.no_video, end_s=times.get(video)
             )
             ref = yolo.get((root.name, episode), {})
             group.append(result)
