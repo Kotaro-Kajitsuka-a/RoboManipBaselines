@@ -61,23 +61,23 @@ def teacher(frame):
     return q
 
 
-def prepare():
+def prepare(raw_root=RAW, clean_root=CLEAN, output=ROOT, prefix=""):
     cv2.setNumThreads(2)
-    videos = sorted(RAW.rglob(FRONT))
+    videos = sorted(raw_root.rglob(FRONT))
     if len(videos) != 45:
-        raise ValueError(f"Expected 45 BoxRotationTop videos, found {len(videos)}")
+        raise ValueError(f"Expected 45 videos in {raw_root}, found {len(videos)}")
     pool, test = _split_videos(videos, 0.8, 42)
     val = pool[32:]
     for kind in ("images", "labels"):
         for split in ("train", "val"):
-            (ROOT / kind / split).mkdir(parents=True, exist_ok=True)
-    with (ROOT / "episodes.csv").open("w") as fp:
+            (output / kind / split).mkdir(parents=True, exist_ok=True)
+    with (output / f"{prefix}episodes.csv").open("w") as fp:
         writer = csv.writer(fp)
         writer.writerow(["id", "split", "path", "frames", "accepted", "sampled"])
         for i, path in enumerate(videos):
-            rel = path.relative_to(RAW)
+            rel = path.relative_to(raw_root)
             split = "test" if path in test else "val" if path in val else "train"
-            raw, clean = (cv2.VideoCapture(str(p)) for p in (path, CLEAN / rel))
+            raw, clean = (cv2.VideoCapture(str(p)) for p in (path, clean_root / rel))
             n = int(raw.get(cv2.CAP_PROP_FRAME_COUNT))
             assert n > 0 and n == clean.get(cv2.CAP_PROP_FRAME_COUNT)
             labels = np.full((n, 4, 2), np.nan, np.float32)
@@ -93,46 +93,47 @@ def prepare():
                     continue
                 ok, frame = clean.retrieve()
                 assert ok and frame.shape == original.shape
-                name = f"{i:02}_{j:04}"
-                image = ROOT / "images" / split / f"{name}.jpg"
+                name = f"{prefix}{i:02}_{j:04}"
+                image = output / "images" / split / f"{name}.jpg"
                 if not cv2.imwrite(str(image), frame):
                     raise OSError(image)
-                (ROOT / "labels" / split / f"{name}.txt").write_text(
+                (output / "labels" / split / f"{name}.txt").write_text(
                     _to_yolo_line(q, 640, 480, 0) + "\n"
                 )
                 count += 1
             raw.release()
             clean.release()
-            np.save(ROOT / f"teacher_{i:02}.npy", labels)
+            np.save(output / f"{prefix}teacher_{i:02}.npy", labels)
             accepted = np.isfinite(labels[:, 0, 0]).sum()
             writer.writerow([i, split, rel, n, accepted, count])
             print(i, split, accepted, n, count, flush=True)
     config = {
-        "path": str(ROOT),
+        "path": str(output),
         "train": "images/train",
         "val": "images/val",
         "names": {0: "box"},
         "kpt_shape": [4, 3],
     }
-    (ROOT / "box.yaml").write_text(yaml.safe_dump(config))
+    (output / "box.yaml").write_text(yaml.safe_dump(config))
 
 
-def train():
+def train(output=ROOT, weights=ROOT / "yolo26n-pose.pt", epochs=30, degrees=0):
     from ultralytics import YOLO
 
-    if (ROOT / "fit").exists():
+    if (output / "fit").exists():
         raise FileExistsError(
             "Move the previous fit directory before starting a new run."
         )
-    model = YOLO(str(ROOT / "yolo26n-pose.pt"))
+    model = YOLO(str(weights))
     model.train(
-        data=str(ROOT / "box.yaml"),
-        project=str(ROOT),
+        data=str(output / "box.yaml"),
+        project=str(output),
         name="fit",
         device=0,
         imgsz=320,
         batch=12,
-        epochs=30,
+        epochs=epochs,
+        degrees=degrees,
         workers=2,
         seed=42,
         mosaic=0,
@@ -191,11 +192,28 @@ def main():
     stages = parser.add_subparsers(dest="stage", required=True)
     stages.add_parser("prepare")
     stages.add_parser("train")
+    joint = stages.add_parser(
+        "finetune-env12", help="Train on both marker-removed environments"
+    )
+    joint.add_argument(
+        "dataset_dir",
+        type=Path,
+        help="Parent of BoxRotationTopEnv1 and BoxRotationTopEnv2",
+    )
     single = stages.add_parser("predict")
     single.add_argument("video", type=Path)
     single.add_argument("csv", type=Path)
     single.add_argument("--weights", type=Path, default=WEIGHTS)
     args = parser.parse_args()
+    if args.stage == "finetune-env12":
+        output = ROOT / "env12"
+        if (output / "fit").exists():
+            raise FileExistsError(output / "fit")
+        for env in (1, 2):
+            raw = args.dataset_dir / f"BoxRotationTopEnv{env}"
+            clean = raw.with_name(raw.name + "_board_removed")
+            prepare(raw, clean, output, f"env{env}_")
+        return train(output, WEIGHTS, epochs=15, degrees=15)
     if args.stage == "prepare":
         return prepare()
     if args.stage == "train":

@@ -30,9 +30,17 @@ def plane(points):
     return rays[:, [1, 0]] / rays[:, 2:]
 
 
-def estimate(frame):
+def project_edges(corners):
+    rays = np.c_[corners[:, ::-1], np.ones(4)] @ np.linalg.inv(RAYS).T
+    pixels = rays[:, :2] / rays[:, 2:]
+    return np.stack([pixels, np.roll(pixels, -1, axis=0)], axis=1)
+
+
+def estimate(frame, env=None, previous=np.nan):
     if frame.shape[:2] != (480, 640):
         raise ValueError("Expected 640x480 front RGB")
+    if env is not None:
+        return env_estimator(env)(frame, previous)
     hsv = cv2.cvtColor(frame, cv2.COLOR_BGR2HSV)
     mask = cv2.inRange(hsv, (7, 63, 126), (30, 205, 255))
     mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, np.ones((7, 7), np.uint8))
@@ -60,7 +68,17 @@ def estimate(frame):
     return (float(np.median(angles)) if len(edges) >= 2 else None), edges
 
 
-def evaluate(video):
+def env_estimator(env):
+    if env == 1:
+        from BoxEdgeTPREnv1 import estimate
+    elif env == 2:
+        from BoxEdgeTPREnv2 import estimate
+    else:
+        raise ValueError(f"Unknown environment: {env}")
+    return estimate
+
+
+def evaluate(video, estimator=estimate, write_video=True):
     with h5py.File(video.parent / "main.rmb.hdf5") as f:
         t = np.asarray(f["time"], dtype=float).ravel()
     if len(t) < 2 or not np.all(np.diff(t) > 0):
@@ -76,7 +94,9 @@ def evaluate(video):
             ok, frame = cap.read()
             if not ok:
                 raise ValueError(f"Missing frame {i}: {video}")
-            angles[i], edges = estimate(frame)
+            if frame.shape[:2] != (480, 640):
+                raise ValueError(f"Expected 640x480 front RGB: {video}")
+            angles[i], edges = estimator(frame, previous=angles[i - 1] if i else np.nan)
             lines.append(edges)
             if i == j:
                 decision = frame
@@ -90,16 +110,63 @@ def evaluate(video):
         result = score(t, angles)
     except ValueError as exc:
         raise ValueError(f"{video}: {exc}") from exc
-    save_video(video, t, lines, angles, None, result)
+    if write_video:
+        save_video(video, t, lines, angles, None, result)
     for line in lines[j]:
         cv2.line(decision, *np.rint(line).astype(int), (255, 233, 30), 2, cv2.LINE_AA)
     return dict(**result, edges=len(lines[j])), decision
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+def evaluate_env(root, videos, estimator, write_video):
+    rows = []
+    groups = {}
+    for video in videos:
+        result, _ = evaluate(video, estimator, write_video)
+        episode = video.parent.relative_to(root)
+        rows.append(dict(dataset=root.name, episode=str(episode), **result))
+        if episode.parts and episode.parts[0].startswith("seed"):
+            groups.setdefault(episode.parts[0], []).append(result)
+
+    groups[root.name] = rows
+    summaries = [summarize(name, group) for name, group in groups.items()]
+    for stats in summaries:
+        print_summary(stats["dataset"], stats)
+    for filename, records in (
+        ("box_edges.csv", rows),
+        ("box_edges_summary.csv", summaries),
+    ):
+        with (root / filename).open("w", newline="") as f:
+            writer = csv.DictWriter(f, fieldnames=records[0].keys())
+            writer.writeheader()
+            writer.writerows(records)
+
+
+def parse_args(description):
+    parser = argparse.ArgumentParser(description=description)
     parser.add_argument("datasets", nargs="*", type=Path)
-    args = parser.parse_args()
+    parser.add_argument(
+        "--no-video", action="store_true", help="Skip annotated MP4 encoding"
+    )
+    return parser.parse_args()
+
+
+def run_env(env, estimator, description):
+    args = parse_args(description)
+    cv2.setNumThreads(1)
+    default = (
+        Path(__file__).resolve().parents[2]
+        / "dataset"
+        / f"HumanDemoBoxRotationENV{env}"
+    )
+    for root in args.datasets or [default]:
+        videos = sorted(root.rglob(FRONT))
+        if not videos:
+            raise FileNotFoundError(f"No {FRONT} in {root}. Extract the dataset first.")
+        evaluate_env(root, videos, estimator, not args.no_video)
+
+
+def main():
+    args = parse_args(__doc__)
     human = CLEAN.parent / "HumanDemoBoxRotation"
     if not human.exists():
         human = Path("../RoboManipBaselines") / human
@@ -113,9 +180,17 @@ def main():
             yolo = {(r["dataset"], r["episode"]): r for r in csv.DictReader(f)}
     rows, cards, summaries, stats_rows = [], [], [], []
     for root in datasets:
+        videos = sorted(root.rglob(FRONT))
+        if not videos:
+            raise FileNotFoundError(f"No {FRONT} in {root}. Extract the dataset first.")
+        parts = {part.lower() for part in root.parts}
+        env = next((n for n in (1, 2) if f"humandemoboxrotationenv{n}" in parts), None)
+        if env is not None:
+            evaluate_env(root, videos, env_estimator(env), not args.no_video)
+            continue
         group = []
-        for i, video in enumerate(sorted(root.rglob(FRONT))):
-            result, frame = evaluate(video)
+        for i, video in enumerate(videos):
+            result, frame = evaluate(video, write_video=not args.no_video)
             episode = str(video.parent.relative_to(root))
             ref = yolo.get((root.name, episode), {})
             group.append(result)
@@ -155,6 +230,8 @@ def main():
         summaries.append(
             f"{escape(root.name)}　{stats['success_count']}/{len(group)}　ATR {stats['atr']:.2f} 秒　TPR {stats['tpr']:.5f}"
         )
+    if not rows:
+        return
     for filename, records in (
         ("box_edges.csv", rows),
         ("box_edges_summary.csv", stats_rows),

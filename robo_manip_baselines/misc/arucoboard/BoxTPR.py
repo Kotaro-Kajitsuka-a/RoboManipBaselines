@@ -157,6 +157,7 @@ def summarize(name, group):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("datasets", type=Path, nargs="*")
+    parser.add_argument("--weights", type=Path, default=WEIGHTS)
     args = parser.parse_args()
     human = CLEAN.parent / "HumanDemoBoxRotation"
     if not human.exists():
@@ -165,7 +166,7 @@ def main():
     cv2.setNumThreads(1)
     from ultralytics import YOLO
 
-    model = YOLO(str(WEIGHTS))
+    model = YOLO(str(args.weights))
     rows, summary = [], []
     for dataset in datasets:
         videos = sorted(dataset.rglob(FRONT))
