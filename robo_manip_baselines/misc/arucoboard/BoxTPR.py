@@ -167,8 +167,8 @@ def main():
     from ultralytics import YOLO
 
     model = YOLO(str(args.weights))
-    rows, summary = [], []
     for dataset in datasets:
+        rows, summary = [], []
         videos = sorted(dataset.rglob(FRONT))
         if not videos:
             raise FileNotFoundError(f"No {FRONT} in {dataset}")
@@ -228,16 +228,14 @@ def main():
             summary.append(summarize("BoxRotationTop_ArUco", marker))
             summary.append(summarize("BoxRotationTop_test_YOLO", heldout))
             summary.append(summarize("BoxRotationTop_test_ArUco", marker_test))
-    out = Path("outputs_to_user")
-    out.mkdir(exist_ok=True)
-    for name, records in (("episodes", rows), ("summary", summary)):
-        with (out / f"box_tpr_{name}.csv").open("w", newline="") as f:
-            writer = csv.DictWriter(f, fieldnames=records[0].keys())
-            writer.writeheader()
-            writer.writerows(records)
-    for row in summary:
-        print_summary(row["dataset"], row)
-        print("Mean stable entry (s):", row["mean_stable_s"])
+        for name, records in (("episodes", rows), ("summary", summary)):
+            with (dataset / f"box_tpr_{name}.csv").open("w", newline="") as f:
+                writer = csv.DictWriter(f, fieldnames=records[0].keys())
+                writer.writeheader()
+                writer.writerows(records)
+        for row in summary:
+            print_summary(row["dataset"], row)
+            print("Mean stable entry (s):", row["mean_stable_s"])
 
 
 if __name__ == "__main__":

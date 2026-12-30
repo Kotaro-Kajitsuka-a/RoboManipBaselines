@@ -11,7 +11,7 @@ uv run --no-sync python robo_manip_baselines/misc/arucoboard/BoxTPR.py
 引数なしで BoxRotationTop_board_removed と HumanDemoBoxRotation を順に処理する。後者はこの作業ツリーになければ隣の RoboManipBaselines から読む。対象を指定する場合は末尾にデータセットのディレクトリを1つ以上並べる。各エピソードの front_rgb_image.rmb.mp4 と main.rmb.hdf5 の time が必要。
 
 - 各動画と同じ場所に `front_rgb_image_estimation_result.rmb.mp4` を出力。元のFPS・解像度で四隅、向き、角度、RMB時刻、判定を表示する。再実行時には結果動画と集計CSVを更新する。
-- `outputs_to_user/box_tpr_summary.csv` が集計、`outputs_to_user/box_tpr_episodes.csv` が各試行の内訳。BoxRotationTop の教師がある場合はマーカー基準と未学習分も集計する。
+- 各データセット直下の `box_tpr_summary.csv` が集計、`box_tpr_episodes.csv` が各試行の内訳。BoxRotationTop の教師がある場合はマーカー基準と未学習分も集計する。
 - EvalBoxRotationTPR.py に合わせ、開始から30秒または記録終了の早い方で85〜95°なら成功。ATRは成功試行での記録終了までの平均秒数。TPRは成功時に判定時刻の逆数、失敗時に−1/30を全試行で平均する。時刻は先頭を0秒としたRMBの実測値を使う。
 - 補助指標 mean_stable_s は、成功試行で判定時刻まで連続して85〜95°に入っていた最後の区間の開始時刻の平均。ATRやTPRには使わない。
 
@@ -24,7 +24,8 @@ uv run --no-sync python robo_manip_baselines/misc/arucoboard/BoxEdgeTPR.py robo_
 評価先の指定・省略と判定条件はYOLO版と同じ。箱の色で領域を抽出し、輪郭の直線から角度を求める。判定時に辺が2本以上見つからない場合は該当する動画名を示して停止する。
 
 - 各動画と同じ場所に水色の検出線付き `front_rgb_image_edge_estimation_result.rmb.mp4` を保存する。
-- `outputs_to_user/box_edges_summary.csv` に集計、`box_edges.csv` に試行別の結果、`box_edges.html` に失敗例を保存する。同じデータセット名・試行パスのYOLO集計が残っている場合は、その結果も比較に使い、どちらかが失敗と判定した試行を表示する。
+- 共通版と `BoxEdgeTPREnv1.py`・`BoxEdgeTPREnv2.py` は、各データセット直下に集計の `box_edges_summary.csv` と試行別の `box_edges.csv` を保存する。Edge版・YOLO版ともに評価時にHTMLは生成しない。
+- Edge版は各エピソードの `box_end_time.csv` があれば指定した終了時刻を使う。`--no-manual-end` で全試行に記録終了時刻を使う。動画の出力を省くには `--no-video` を付ける。
 
 ## 個別処理と再学習の環境
 

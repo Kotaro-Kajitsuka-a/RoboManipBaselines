@@ -1,9 +1,7 @@
 """Score front-camera box rotation from detected edges using only OpenCV."""
 
 import argparse
-import base64
 import csv
-from html import escape
 from pathlib import Path
 
 import cv2
@@ -21,7 +19,6 @@ from BoxTPR import (
 )
 
 RAYS = BASE[:3, :3] @ np.linalg.inv(K)
-OUT = Path("outputs_to_user")
 END_TIME = "box_end_time.csv"
 
 
@@ -219,13 +216,6 @@ def main():
         human = Path("../RoboManipBaselines") / human
     datasets = args.datasets or [CLEAN, human]
     cv2.setNumThreads(1)
-    OUT.mkdir(exist_ok=True)
-    previous = OUT / "box_tpr_episodes.csv"
-    yolo = {}
-    if previous.exists():
-        with previous.open() as f:
-            yolo = {(r["dataset"], r["episode"]): r for r in csv.DictReader(f)}
-    rows, cards, summaries, stats_rows = [], [], [], []
     for root in datasets:
         videos = sorted(root.rglob(FRONT))
         if not videos:
@@ -233,76 +223,8 @@ def main():
         parts = {part.lower() for part in root.parts}
         env = next((n for n in (1, 2) if f"humandemoboxrotationenv{n}" in parts), None)
         times = evaluation_times(videos, args)
-        if env is not None:
-            evaluate_env(root, videos, env_estimator(env), not args.no_video, times)
-            continue
-        group = []
-        for i, video in enumerate(videos):
-            episode = str(video.parent.relative_to(root))
-            result, frame = evaluate(
-                video, write_video=not args.no_video, end_s=times.get(video)
-            )
-            ref = yolo.get((root.name, episode), {})
-            group.append(result)
-            rows.append(
-                dict(
-                    dataset=root.name,
-                    episode=episode,
-                    **result,
-                    yolo_deg=ref.get("final_deg"),
-                    marker_deg=ref.get("marker_deg"),
-                )
-            )
-            if result["success"] and ref.get("success", "1") == "1":
-                continue
-            name = (
-                "H"
-                if root.name == human.name
-                else "RL"
-                if root.name == CLEAN.name
-                else escape(root.name) + " "
-            )
-            caption = f"{name}{i:02}　境界線 {result['final_deg']:.2f}°"
-            if ref:
-                caption += f"　YOLO {float(ref['final_deg']):.2f}°"
-                if ref["marker_deg"]:
-                    caption += f"　ArUco {float(ref['marker_deg']):.2f}°"
-            img = base64.b64encode(cv2.imencode(".jpg", frame)[1]).decode()
-            status = "範囲内" if result["success"] else "範囲外"
-            cards.append(
-                f'<article><b>{caption}</b>　{status}<img src="data:image/jpeg;base64,{img}"><small>{escape(episode)}</small></article>'
-            )
-        if not group:
-            raise FileNotFoundError(root)
-        stats = summarize(root.name, group)
-        stats_rows.append(stats)
-        print_summary(root.name, stats)
-        summaries.append(
-            f"{escape(root.name)}　{stats['success_count']}/{len(group)}　ATR {stats['atr']:.2f} 秒　TPR {stats['tpr']:.5f}"
-        )
-    if not rows:
-        return
-    for filename, records in (
-        ("box_edges.csv", rows),
-        ("box_edges_summary.csv", stats_rows),
-    ):
-        with (OUT / filename).open("w", newline="") as f:
-            writer = csv.DictWriter(f, fieldnames=records[0].keys())
-            writer.writeheader()
-            writer.writerows(records)
-    page = """<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-    <title>境界線による終了判定</title><style>body{max-width:1160px;margin:auto;padding:24px;background:#f4f6f4;color:#163732;font:15px/1.8 system-ui}
-    main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,480px),1fr));gap:14px}article{padding:16px;background:white;border-radius:12px}
-    img{display:block;width:100%;margin:8px 0}small{overflow-wrap:anywhere;color:#516863}</style><h1>箱の境界線から終了角を測る</h1>
-    <p>水色は自動検出した辺。境界線またはYOLOで85〜95°の範囲外だった試行のみ表示。人手デモには角度の真値がなく、上塗り画像の生成にはマーカーを使用している。</p>"""
-    (OUT / "box_edges.html").write_text(
-        page
-        + "<p>"
-        + "<br>".join(summaries)
-        + "</p><main>"
-        + "".join(cards)
-        + "</main></html>"
-    )
+        estimator = env_estimator(env) if env is not None else estimate
+        evaluate_env(root, videos, estimator, not args.no_video, times)
 
 
 if __name__ == "__main__":
