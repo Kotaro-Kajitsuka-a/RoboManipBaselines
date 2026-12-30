@@ -21,11 +21,11 @@ uv run --no-sync python robo_manip_baselines/misc/arucoboard/BoxTPR.py
 uv run --no-sync python robo_manip_baselines/misc/arucoboard/BoxEdgeTPR.py robo_manip_baselines/dataset/BoxRotationTop_board_removed
 ```
 
-評価先の指定・省略と判定条件はYOLO版と同じ。箱の色で領域を抽出し、輪郭の直線から角度を求める。判定時に辺が2本以上見つからない場合は該当する動画名を示して停止する。
+評価先の指定・省略はYOLO版と同じ。Edge版は録画が30秒を超えても最終フレームの角度が85〜95°なら成功とする。最終フレームで角度が取れない場合は `BoxEndTimes.py` で手動判定する。保存済みの手動判定を優先する。
 
 - 各動画と同じ場所に水色の検出線付き `front_rgb_image_edge_estimation_result.rmb.mp4` を保存する。
 - 共通版と `BoxEdgeTPREnv1.py`・`BoxEdgeTPREnv2.py` は、各データセット直下に集計の `box_edges_summary.csv` と試行別の `box_edges.csv` を保存する。Edge版・YOLO版ともに評価時にHTMLは生成しない。
-- Edge版は各エピソードの `box_end_time.csv` があれば指定した終了時刻を使う。`--no-manual-end` で全試行に記録終了時刻を使う。動画の出力を省くには `--no-video` を付ける。
+- Edge版は `box_end_time.csv` の終了時刻を所要時間とATR・TPRの計算に使う。成否と最終角度には影響しない。成功時のTPRは所要時間を上限30秒として逆数を取る。`--no-manual-end` で全試行に記録終了時刻を使う。動画の出力を省くには `--no-video` を付ける。
 
 ## 成功した試行の終了時刻を入力する
 

@@ -86,7 +86,7 @@ def save_video(video, t, points, angles, scores, result):
                 status = ("IN RANGE" if inside else "OUTSIDE") if valid else "MISSING"
                 if result.get("judgment") == "manual":
                     text, status = f"Manual ({result['time_source']})", ""
-                if t[i] >= min(result["duration"], T_MAX_SECONDS):
+                if i == len(t) - 1 or (not edge and t[i] >= T_MAX_SECONDS):
                     status = "SUCCESS" if result["success"] else "FAIL"
                     color = (137, 238, 75) if result["success"] else (80, 110, 255)
                 cv2.putText(
@@ -120,13 +120,18 @@ def save_video(video, t, points, angles, scores, result):
         tmp.unlink(missing_ok=True)
 
 
-def score(t, angles, end_s=None):
+def score(t, angles, end_s=None, *, final_frame=False):
     duration = float(t[-1] if end_s is None else end_s)
     if duration <= 0 or not np.isfinite(t).all() or np.any(np.diff(t) < 0):
         raise ValueError("Invalid RMB timestamps")
-    end = min(duration, T_MAX_SECONDS)
-    angle = float(np.interp(end, t, angles))
+    elapsed = min(duration, T_MAX_SECONDS)
+    end = t[-1] if final_frame else elapsed
+    angle = float(angles[-1] if final_frame else np.interp(end, t, angles))
     if not np.isfinite(angle):
+        if final_frame:
+            raise ValueError(
+                "Missing pose in the final frame. Run BoxEndTimes.py for manual judgment"
+            )
         raise ValueError("Missing pose at the decision time")
     success = SUCCESS_MIN_DEGREE <= angle <= SUCCESS_MAX_DEGREE
     # Auxiliary duration: last entry into the target band before the decision.
@@ -142,7 +147,7 @@ def score(t, angles, end_s=None):
         "final_deg": angle,
         "success": int(success),
         "stable_s": stable,
-        "tpr": 1 / end if success else -1 / T_MAX_SECONDS,
+        "tpr": 1 / elapsed if success else -1 / T_MAX_SECONDS,
     }
 
 

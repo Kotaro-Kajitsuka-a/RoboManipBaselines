@@ -164,8 +164,6 @@ def evaluate(video, estimator=estimate, write_video=True, end_s=None):
     t = read_timestamps(video)
     if end_s is not None and not 0 < end_s <= t[-1]:
         raise ValueError(f"End {end_s}s outside recording (0, {t[-1]}]s: {video}")
-    end = min(t[-1] if end_s is None else end_s, T_MAX_SECONDS)
-    j = int(np.searchsorted(t, end))
     angles = np.full(len(t), np.nan)
     lines = []
     cap = cv2.VideoCapture(str(video))
@@ -178,23 +176,19 @@ def evaluate(video, estimator=estimate, write_video=True, end_s=None):
                 raise ValueError(f"Expected 640x480 front RGB: {video}")
             angles[i], edges = estimator(frame, previous=angles[i - 1] if i else np.nan)
             lines.append(edges)
-            if i == j:
-                decision = frame
         if cap.read()[0]:
             raise ValueError(f"Extra frames: {video}")
     finally:
         cap.release()
-    if t[j] != end and abs(angles[j] - angles[j - 1]) > 90:
-        raise ValueError(f"Ambiguous angle at decision time: {video}")
     try:
-        result = score(t, angles, end_s)
+        result = score(t, angles, end_s, final_frame=True)
     except ValueError as exc:
         raise ValueError(f"{video}: {exc}") from exc
     if write_video:
         save_video(video, t, lines, angles, None, result)
-    for line in lines[j]:
-        cv2.line(decision, *np.rint(line).astype(int), (255, 233, 30), 2, cv2.LINE_AA)
-    return dict(**result, edges=len(lines[j])), decision
+    for line in lines[-1]:
+        cv2.line(frame, *np.rint(line).astype(int), (255, 233, 30), 2, cv2.LINE_AA)
+    return dict(**result, edges=len(lines[-1])), frame
 
 
 def evaluation_times(videos, args):

@@ -12,7 +12,6 @@ from BoxEdgeTPR import (
     END_TIME,
     FRONT,
     MANUAL_SUCCESS,
-    T_MAX_SECONDS,
     env_estimator,
     estimate,
     evaluate,
@@ -44,7 +43,7 @@ def annotate(video, number, saved, judge=False):
         playing = saved is None
         typed = "" if saved is None else str(saved)
         if judge:
-            i = int(np.searchsorted(t, min(t[-1], T_MAX_SECONDS)))
+            i = len(t) - 1
             playing = False
         previous = -1
         while True:
