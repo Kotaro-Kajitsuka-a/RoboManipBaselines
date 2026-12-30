@@ -79,10 +79,16 @@ def env_estimator(env):
 
 
 def evaluate(video, estimator=estimate, write_video=True):
-    with h5py.File(video.parent / "main.rmb.hdf5") as f:
-        t = np.asarray(f["time"], dtype=float).ravel()
+    hdf5_path = video.parent / "main.rmb.hdf5"
+    try:
+        with h5py.File(hdf5_path, "r") as f:
+            t = np.asarray(f["time"], dtype=float).ravel()
+    except (OSError, KeyError, ValueError, TypeError, RuntimeError) as exc:
+        raise RuntimeError(
+            f"Failed to read timestamps from {hdf5_path}: {exc}"
+        ) from exc
     if len(t) < 2 or not np.all(np.diff(t) > 0):
-        raise ValueError(f"Invalid timestamps: {video}")
+        raise ValueError(f"Invalid timestamps: {hdf5_path}")
     t -= t[0]
     end = min(t[-1], T_MAX_SECONDS)
     j = int(np.searchsorted(t, end))
