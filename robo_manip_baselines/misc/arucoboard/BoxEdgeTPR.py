@@ -145,8 +145,7 @@ def manual_timestamps(video):
 def manual_result(video, success, end_s, write_video):
     t, source = manual_timestamps(video)
     duration = float(t[-1] if end_s is None or not success else end_s)
-    if not 0 < duration <= t[-1]:
-        raise ValueError(f"Invalid manual duration {duration}: {video}")
+
     result = dict(
         duration=duration,
         final_deg=None,
@@ -162,7 +161,16 @@ def manual_result(video, success, end_s, write_video):
     return result
 
 
-def track_video(video, estimator, t):
+def evaluate(video, estimator=estimate, write_video=True, end_s=None):
+    if flagged_failure(video):
+        return dict(
+            **failure_result(), edges=None, judgment="failure_flag", time_source=None
+        ), None
+    t = read_timestamps(video)
+
+    angles = np.full(len(t), np.nan)
+    lines = []
+
     cap = cv2.VideoCapture(str(video))
 
     def frames():
