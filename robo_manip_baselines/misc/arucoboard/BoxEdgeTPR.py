@@ -22,6 +22,28 @@ from BoxTPR import (
 
 RAYS = BASE[:3, :3] @ np.linalg.inv(K)
 OUT = Path("outputs_to_user")
+END_TIMES = "box_end_times.csv"
+
+
+def load_end_times(root):
+    path = root / END_TIMES
+    times = {}
+    with path.open(newline="") as f:
+        reader = csv.DictReader(f)
+        if reader.fieldnames != ["episode", "end_s"]:
+            raise ValueError(f"Expected episode,end_s in {path}")
+        for row in reader:
+            episode = row["episode"]
+            try:
+                end = float(row["end_s"])
+            except (ValueError, TypeError) as exc:
+                raise ValueError(f"Invalid time at {path}:{reader.line_num}") from exc
+            if not episode or episode in times or not np.isfinite(end) or end <= 0:
+                raise ValueError(
+                    f"Invalid or duplicate entry at {path}:{reader.line_num}"
+                )
+            times[episode] = end
+    return times
 
 
 def plane(points):
@@ -78,7 +100,7 @@ def env_estimator(env):
     return estimate
 
 
-def evaluate(video, estimator=estimate, write_video=True):
+def read_timestamps(video):
     hdf5_path = video.parent / "main.rmb.hdf5"
     try:
         with h5py.File(hdf5_path, "r") as f:
@@ -87,10 +109,16 @@ def evaluate(video, estimator=estimate, write_video=True):
         raise RuntimeError(
             f"Failed to read timestamps from {hdf5_path}: {exc}"
         ) from exc
-    if len(t) < 2 or not np.all(np.diff(t) > 0):
+    if len(t) < 2 or not np.isfinite(t).all() or not np.all(np.diff(t) > 0):
         raise ValueError(f"Invalid timestamps: {hdf5_path}")
-    t -= t[0]
-    end = min(t[-1], T_MAX_SECONDS)
+    return t - t[0]
+
+
+def evaluate(video, estimator=estimate, write_video=True, end_s=None):
+    t = read_timestamps(video)
+    if end_s is not None and not 0 < end_s <= t[-1]:
+        raise ValueError(f"End {end_s}s outside recording (0, {t[-1]}]s: {video}")
+    end = min(t[-1] if end_s is None else end_s, T_MAX_SECONDS)
     j = int(np.searchsorted(t, end))
     angles = np.full(len(t), np.nan)
     lines = []
@@ -113,7 +141,7 @@ def evaluate(video, estimator=estimate, write_video=True):
     if t[j] != end and abs(angles[j] - angles[j - 1]) > 90:
         raise ValueError(f"Ambiguous angle at decision time: {video}")
     try:
-        result = score(t, angles)
+        result = score(t, angles, end_s)
     except ValueError as exc:
         raise ValueError(f"{video}: {exc}") from exc
     if write_video:
@@ -123,12 +151,23 @@ def evaluate(video, estimator=estimate, write_video=True):
     return dict(**result, edges=len(lines[j])), decision
 
 
-def evaluate_env(root, videos, estimator, write_video):
+def evaluation_times(root, videos, args):
+    if args.no_manual_end or not (root / END_TIMES).exists():
+        return {}
+    times = load_end_times(root)
+    episodes = {str(v.parent.relative_to(root)) for v in videos}
+    if times.keys() - episodes:
+        raise ValueError(f"Unmatched episodes in {root / END_TIMES}")
+    print(f"Manual end: {len(times)}, recording end: {len(videos) - len(times)}")
+    return times
+
+
+def evaluate_env(root, videos, estimator, write_video, times):
     rows = []
     groups = {}
     for video in videos:
-        result, _ = evaluate(video, estimator, write_video)
         episode = video.parent.relative_to(root)
+        result, _ = evaluate(video, estimator, write_video, times.get(str(episode)))
         rows.append(dict(dataset=root.name, episode=str(episode), **result))
         if episode.parts and episode.parts[0].startswith("seed"):
             groups.setdefault(episode.parts[0], []).append(result)
@@ -151,6 +190,11 @@ def parse_args(description):
     parser = argparse.ArgumentParser(description=description)
     parser.add_argument("datasets", nargs="*", type=Path)
     parser.add_argument(
+        "--no-manual-end",
+        action="store_true",
+        help=f"Ignore {END_TIMES} and use recording end for all episodes",
+    )
+    parser.add_argument(
         "--no-video", action="store_true", help="Skip annotated MP4 encoding"
     )
     return parser.parse_args()
@@ -168,7 +212,8 @@ def run_env(env, estimator, description):
         videos = sorted(root.rglob(FRONT))
         if not videos:
             raise FileNotFoundError(f"No {FRONT} in {root}. Extract the dataset first.")
-        evaluate_env(root, videos, estimator, not args.no_video)
+        times = evaluation_times(root, videos, args)
+        evaluate_env(root, videos, estimator, not args.no_video, times)
 
 
 def main():
@@ -191,13 +236,16 @@ def main():
             raise FileNotFoundError(f"No {FRONT} in {root}. Extract the dataset first.")
         parts = {part.lower() for part in root.parts}
         env = next((n for n in (1, 2) if f"humandemoboxrotationenv{n}" in parts), None)
+        times = evaluation_times(root, videos, args)
         if env is not None:
-            evaluate_env(root, videos, env_estimator(env), not args.no_video)
+            evaluate_env(root, videos, env_estimator(env), not args.no_video, times)
             continue
         group = []
         for i, video in enumerate(videos):
-            result, frame = evaluate(video, write_video=not args.no_video)
             episode = str(video.parent.relative_to(root))
+            result, frame = evaluate(
+                video, write_video=not args.no_video, end_s=times.get(episode)
+            )
             ref = yolo.get((root.name, episode), {})
             group.append(result)
             rows.append(

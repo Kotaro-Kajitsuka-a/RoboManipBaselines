@@ -84,7 +84,7 @@ def save_video(video, t, points, angles, scores, result):
                 cv2.rectangle(frame, (0, 421), (639, 479), (33, 30, 21), -1)
                 text = f"Yaw {angle:6.2f} deg" if valid else "No detection"
                 status = ("IN RANGE" if inside else "OUTSIDE") if valid else "MISSING"
-                if i == len(t) - 1 or t[i] >= T_MAX_SECONDS:
+                if t[i] >= min(result["duration"], T_MAX_SECONDS):
                     status = "SUCCESS" if result["success"] else "FAIL"
                     color = (137, 238, 75) if result["success"] else (80, 110, 255)
                 cv2.putText(
@@ -118,8 +118,8 @@ def save_video(video, t, points, angles, scores, result):
         tmp.unlink(missing_ok=True)
 
 
-def score(t, angles):
-    duration = float(t[-1])
+def score(t, angles, end_s=None):
+    duration = float(t[-1] if end_s is None else end_s)
     if duration <= 0 or not np.isfinite(t).all() or np.any(np.diff(t) < 0):
         raise ValueError("Invalid RMB timestamps")
     end = min(duration, T_MAX_SECONDS)
