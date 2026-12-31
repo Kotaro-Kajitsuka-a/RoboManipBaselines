@@ -161,16 +161,7 @@ def manual_result(video, success, end_s, write_video):
     return result
 
 
-def evaluate(video, estimator=estimate, write_video=True, end_s=None):
-    if flagged_failure(video):
-        return dict(
-            **failure_result(), edges=None, judgment="failure_flag", time_source=None
-        ), None
-    t = read_timestamps(video)
-
-    angles = np.full(len(t), np.nan)
-    lines = []
-
+def track_video(video, estimator, t):
     cap = cv2.VideoCapture(str(video))
 
     def frames():
