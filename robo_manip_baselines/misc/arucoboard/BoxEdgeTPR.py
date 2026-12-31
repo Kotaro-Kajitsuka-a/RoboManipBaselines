@@ -162,14 +162,7 @@ def manual_result(video, success, end_s, write_video):
     return result
 
 
-def evaluate(video, estimator=estimate, write_video=True, end_s=None):
-    if flagged_failure(video):
-        return dict(
-            **failure_result(), edges=None, judgment="failure_flag", time_source=None
-        ), None
-    t = read_timestamps(video)
-    if end_s is not None and not 0 < end_s <= t[-1]:
-        raise ValueError(f"End {end_s}s outside recording (0, {t[-1]}]s: {video}")
+def track_video(video, estimator, t):
     cap = cv2.VideoCapture(str(video))
 
     def frames():
@@ -198,6 +191,18 @@ def evaluate(video, estimator=estimate, write_video=True, end_s=None):
             raise ValueError(f"Extra frames: {video}")
     finally:
         cap.release()
+    return angles, lines, frame
+
+
+def evaluate(video, estimator=estimate, write_video=True, end_s=None):
+    if flagged_failure(video):
+        return dict(
+            **failure_result(), edges=None, judgment="failure_flag", time_source=None
+        ), None
+    t = read_timestamps(video)
+    if end_s is not None and not 0 < end_s <= t[-1]:
+        raise ValueError(f"End {end_s}s outside recording (0, {t[-1]}]s: {video}")
+    angles, lines, frame = track_video(video, estimator, t)
     try:
         result = score(t, angles, end_s, final_frame=True)
     except ValueError as exc:

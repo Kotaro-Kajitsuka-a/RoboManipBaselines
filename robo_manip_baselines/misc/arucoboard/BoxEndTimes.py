@@ -14,12 +14,14 @@ from BoxEdgeTPR import (
     MANUAL_SUCCESS,
     env_estimator,
     estimate,
-    evaluate,
     flagged_failure,
     load_end_time,
     load_success,
     manual_timestamps,
+    read_timestamps,
+    track_video,
 )
+from BoxTPR import SUCCESS_MAX_DEGREE, SUCCESS_MIN_DEGREE, score
 
 WINDOW = "Box end time"
 
@@ -34,7 +36,7 @@ def save_value(path, column, value):
     print(f"Saved {column}={value} to {path}", flush=True)
 
 
-def annotate(video, number, saved, judge=False):
+def annotate(video, number, saved, judge=False, angles=None):
     t, source = manual_timestamps(video)
     cap = cv2.VideoCapture(str(video))
     try:
@@ -61,7 +63,21 @@ def annotate(video, number, saved, judge=False):
             playing = playing and i < len(t) - 1
             end = float(typed) if typed and typed != "." else t[i]
             valid = 0 < end <= t[-1] and typed != "."
-            view = cv2.copyMakeBorder(frame, 0, 105, 0, 0, cv2.BORDER_CONSTANT)
+            view = cv2.copyMakeBorder(frame, 0, 142, 0, 0, cv2.BORDER_CONSTANT)
+            angle = angles[i] if angles is not None else np.nan
+            inside = SUCCESS_MIN_DEGREE <= angle <= SUCCESS_MAX_DEGREE
+            yaw = f"{angle:.2f} deg" if np.isfinite(angle) else "--"
+            target = f"{SUCCESS_MIN_DEGREE:g}-{SUCCESS_MAX_DEGREE:g} deg"
+            cv2.putText(
+                view,
+                f"Yaw {yaw}    Target {target}" + ("    IN RANGE" if inside else ""),
+                (8, frame.shape[0] + 28),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.68,
+                (137, 238, 75) if inside else (0, 191, 255),
+                2,
+                cv2.LINE_AA,
+            )
             for row, text in enumerate(
                 [
                     f"{number}  {video.parent.name[-24:]}   {t[i]:.3f} / {t[-1]:.3f} s",
@@ -79,7 +95,7 @@ def annotate(video, number, saved, judge=False):
                 cv2.putText(
                     view,
                     text,
-                    (8, frame.shape[0] + 22 + 24 * row),
+                    (8, frame.shape[0] + 57 + 24 * row),
                     cv2.FONT_HERSHEY_SIMPLEX,
                     0.52,
                     (230, 230, 230),
@@ -156,10 +172,13 @@ def successful_videos(root, env, review, auto=False):
             f"[Edge {number or 'default'} {n}/{len(videos)}] {video.parent.relative_to(root)}",
             flush=True,
         )
+        angles = None
         try:
             success = load_success(video)
             if success is None:
-                result, _ = evaluate(video, estimator, write_video=False)
+                t = read_timestamps(video)
+                angles, _, _ = track_video(video, estimator, t)
+                result = score(t, angles, final_frame=True)
                 success = result["success"]
                 duration = result["duration"]
             elif review:
@@ -181,9 +200,17 @@ def successful_videos(root, env, review, auto=False):
             else:
                 failed += 1
             continue
+        if angles is None and (success is None or (success and not path.exists())):
+            try:
+                t, _ = manual_timestamps(video)
+                angles, _, _ = track_video(video, estimator, t)
+            except (ValueError, RuntimeError, OSError, cv2.error) as exc:
+                print(f"Yaw unavailable: {video}: {exc}", flush=True)
         if success is None:
             try:
-                choice = annotate(video, f"{n}/{len(videos)}", None, judge=True)
+                choice = annotate(
+                    video, f"{n}/{len(videos)}", None, judge=True, angles=angles
+                )
             except (ValueError, cv2.error) as exc:
                 print(f"Cannot review {video}: {exc}", flush=True)
                 continue
@@ -194,7 +221,7 @@ def successful_videos(root, env, review, auto=False):
             success = choice
             save_value(video.with_name(MANUAL_SUCCESS), "success", success)
         if success:
-            passed.append(video)
+            passed.append((video, angles))
     if auto:
         print(
             f"Saved: {saved}, existing: {existing}, failed: {failed}, unresolved: {len(errors)}"
@@ -245,13 +272,13 @@ def main():
 
 def mark_times(root, env, review):
     videos = successful_videos(root, env, review)
-    for n, video in enumerate(videos, 1):
+    for n, (video, angles) in enumerate(videos, 1):
         episode = str(video.parent.relative_to(root))
         saved = load_end_time(video)
         if saved is not None and not review:
             continue
         print(f"[{n}/{len(videos)}] {episode}", flush=True)
-        end = annotate(video, f"{n}/{len(videos)}", saved)
+        end = annotate(video, f"{n}/{len(videos)}", saved, angles=angles)
         if end == "quit":
             break
         if end is not None:
